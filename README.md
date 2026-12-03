@@ -139,7 +139,11 @@ jobs:
         run: pit undercut --nosync skip
 ```
 
-pit writes `LD_PRELOAD` to `GITHUB_ENV`, so the next steps get it. The job
+pit writes `LD_PRELOAD` to `GITHUB_ENV`, so the next steps get it. A
+container job on a GitHub-hosted runner has `RUNNER_ENVIRONMENT=github-hosted`
+and `GITHUB_ACTIONS=true`, so pit does not treat it as a persistent runner.
+The mode `skip` works without `PIT_RUNNER_EPHEMERAL` (tested in CI). A
+self-hosted runner needs `PIT_RUNNER_EPHEMERAL=1` when the runner ends with the job. The job
 checks out the code with `git clone` (install `git`) because `actions/checkout`
 does not run on arm64 Alpine.
 
