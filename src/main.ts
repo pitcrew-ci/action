@@ -3,9 +3,10 @@
 import * as os from "node:os";
 import * as path from "node:path";
 import * as core from "@actions/core";
+import { type Inputs, readInputs } from "./inputs.js";
 import { install, type InstallOptions } from "./install.js";
 import { binaryName } from "./platform.js";
-import { PIT_VERSION } from "./version.js";
+import { commands, runCommands } from "./run.js";
 
 export interface RunOptions {
   installOpts?: InstallOptions;
@@ -23,31 +24,49 @@ export function resolvePitDir(): string {
 }
 
 /**
- * Install pit, update PATH, and publish action outputs.
+ * Validate inputs, install pit, save state, and run configured commands.
  */
 export async function run(opts?: RunOptions): Promise<void> {
-  const version = core.getInput("version").trim() || PIT_VERSION;
-  const strict = core.getInput("strict").trim().toLowerCase() === "true";
-
+  let inputs: Inputs;
   try {
-    const dir = await install(version, opts?.installOpts);
-    core.addPath(dir);
-
-    const platform = opts?.installOpts?.platform ?? process.platform;
-    const pitPath = path.join(dir, binaryName(platform));
-    const pitDir = resolvePitDir();
-    const resultsFile = path.join(pitDir, "results.otlp.jsonl");
-
-    core.setOutput("pit-path", pitPath);
-    core.setOutput("results-file", resultsFile);
+    inputs = readInputs((name) => core.getInput(name));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    if (strict) {
+    core.setFailed(message);
+    return;
+  }
+
+  let dir: string;
+  try {
+    dir = await install(inputs.version, opts?.installOpts);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (inputs.strict) {
       core.setFailed(message);
     } else {
       core.warning(message);
     }
+    return;
   }
+
+  core.addPath(dir);
+
+  const platform = opts?.installOpts?.platform ?? process.platform;
+  const pitPath = path.join(dir, binaryName(platform));
+  const pitDir = resolvePitDir();
+  const resultsFile = path.join(pitDir, "results.otlp.jsonl");
+
+  core.setOutput("pit-path", pitPath);
+  core.setOutput("results-file", resultsFile);
+
+  core.saveState("pit-path", pitPath);
+  core.saveState("results-file", resultsFile);
+  core.saveState("pit-dir", pitDir);
+  core.saveState("summary", String(inputs.summary));
+  core.saveState("upload-results", String(inputs.uploadResults));
+  core.saveState("strict", String(inputs.strict));
+
+  await runCommands(pitPath, commands(inputs), pitDir, inputs.strict);
 }
 
 if (!process.env.VITEST) {
