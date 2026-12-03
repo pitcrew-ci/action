@@ -67,6 +67,8 @@ export async function run(opts?: RunOptions): Promise<void> {
   core.saveState("upload-results", String(inputs.uploadResults));
   core.saveState("strict", String(inputs.strict));
   core.saveState("results-name", inputs.resultsName);
+  // The post step reverts the host changes only when this step ran undercut.
+  core.saveState("undercut", String(inputs.undercut !== ""));
 
   await runCommands(pitPath, commands(inputs), pitDir, inputs.strict);
 }

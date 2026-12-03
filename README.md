@@ -103,6 +103,7 @@ The post step runs at the end of the job. Later steps of the same job cannot rea
 ## Safety rules
 
 - This action does not fail your job unless you set `strict: true`.
+- When `undercut` is set, the post step runs `pit undercut --revert` to undo the host changes. A revert failure is a warning, or a job failure with `strict: true`.
 - This action validates inputs before any download and fails immediately on an invalid input value.
 - This action verifies the SHA-256 checksum of every downloaded archive against `checksums.txt` before extraction.
 - On a checksum mismatch, this action rejects the download and extracts no files.

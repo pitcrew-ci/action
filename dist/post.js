@@ -106954,6 +106954,13 @@ async function post() {
       handleFailure(err, strict);
     }
   }
+  if (getState("undercut") === "true") {
+    try {
+      await exec(pitPath, ["undercut", "--revert"], { env: pitEnv(pitDir) });
+    } catch (err) {
+      handleFailure(err, strict);
+    }
+  }
 }
 if (!process.env.VITEST) {
   post().catch((err) => reportUnexpected(err, getState("strict") === "true"));
