@@ -111,6 +111,12 @@ The post step runs at the end of the job. Later steps of the same job cannot rea
 - On a pull request from a fork, pit uses the `durable` profile in place of `fast`, unless you set `allow-fork: true`.
 - This action accepts only a strict version such as `0.1.0` in `version`. It rejects any other text before a download.
 
+## Release
+
+1. Push a tag `vX.Y.Z` (for example `v1.0.0`). The release workflow moves the major tag (`v1`) and creates the GitHub Release for the tag.
+2. To list the action in the GitHub Marketplace, open the new release in the GitHub web interface and choose "Edit". Select "Publish this Action to the GitHub Marketplace". Accept the terms and save. The API and the `gh` command cannot do this step.
+3. The Marketplace needs `name`, `description` and `branding` in `action.yml`. The file has them.
+
 ## Credits
 
 - Built for the [PitCrew CLI](https://github.com/pitcrew-ci/pit) by `pitcrew-ci`.
