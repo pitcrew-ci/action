@@ -69,6 +69,8 @@ jobs:
           undercut: fast
           telemetry: 'true'
           upload-results: 'true'
+          # A fork pull request must keep the fast profile, so the assertions hold.
+          allow-fork: 'true'
           results-name: ${{ env.RESULTS_NAME }}
           strict: ${{ runner.os == 'Linux' && 'true' || 'false' }}
 
@@ -98,11 +100,12 @@ jobs:
               echo "telemetry failed on Linux" >&2
               exit 1
             fi
-            grep -q '"applied"' "$RESULTS_FILE"
+            grep -q 'nosync: applied' "$RESULTS_FILE"
           else
             # Graceful mode: pit records a skip or an error and the job passes.
             grep -q -e 'pitcrew.telemetry.snapshot' -e 'pitcrew.telemetry.error' "$RESULTS_FILE"
-            grep -q '"skipped"' "$RESULTS_FILE"
+            # libnosync works on Linux only, so the nosync action is skipped.
+            grep -q 'nosync: skipped' "$RESULTS_FILE"
           fi
           # The results folder must not hold the host name.
           host=$(hostname)
