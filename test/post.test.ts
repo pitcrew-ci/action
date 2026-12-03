@@ -8,6 +8,8 @@ const { mockCore, mockExec, mockUploadArtifact } = vi.hoisted(() => ({
   mockCore: {
     getState: vi.fn<(name: string) => string>(),
     warning: vi.fn(),
+    info: vi.fn(),
+    setOutput: vi.fn(),
     setFailed: vi.fn(),
   },
   mockExec: {
@@ -188,6 +190,7 @@ describe("post", () => {
     expect(a).not.toBe(b);
 
     mockUploadArtifact.mockClear();
+    expect(mockCore.setOutput).toHaveBeenCalledWith("results-artifact", a);
     state["results-name"] = "my-name";
     await post();
     expect(mockUploadArtifact.mock.calls[0][0]).toBe("my-name");

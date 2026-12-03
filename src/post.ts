@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { DefaultArtifactClient } from "@actions/artifact";
 import * as core from "@actions/core";
 import * as exec from "@actions/exec";
+import { reportUnexpected } from "./fail.js";
 import { pitEnv } from "./run.js";
 
 /**
@@ -53,6 +54,8 @@ export async function post(): Promise<void> {
     try {
       const client = new DefaultArtifactClient();
       await client.uploadArtifact(artifactName, [resultsFile], path.dirname(resultsFile));
+      core.info(`Uploaded results artifact: ${artifactName}`);
+      core.setOutput("results-artifact", artifactName);
     } catch (err) {
       handleFailure(err, strict);
     }
@@ -60,5 +63,5 @@ export async function post(): Promise<void> {
 }
 
 if (!process.env.VITEST) {
-  post().catch((err) => core.warning(err instanceof Error ? err.message : String(err)));
+  post().catch((err) => reportUnexpected(err, core.getState("strict") === "true"));
 }

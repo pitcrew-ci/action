@@ -23351,12 +23351,22 @@ function saveState(name, value) {
   issueCommand("save-state", { name }, toCommandValue(value));
 }
 
+// src/fail.ts
+function reportUnexpected(err, strict) {
+  const message = err instanceof Error ? err.message : String(err);
+  if (strict) {
+    setFailed(message);
+  } else {
+    warning(message);
+  }
+}
+
 // src/version.ts
 var PIT_VERSION = "0.1.0";
 
 // src/inputs.ts
 var VALID_UNDERCUT = /* @__PURE__ */ new Set(["", "fast", "durable"]);
-var VERSION_PATTERN = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+var VERSION_PATTERN = /^\d+\.\d+\.\d+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
 var RESULTS_NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
 function validateVersion(raw) {
   const version = raw.trim().replace(/^v/, "");
@@ -23955,13 +23965,13 @@ async function install(versionInput, opts) {
   const baseUrl = resolveBaseUrl(version, opts?.baseUrl);
   const checksumsPath = await downloadTool(`${baseUrl}checksums.txt`);
   const checksumsContent = fs4.readFileSync(checksumsPath, "utf8");
+  fs4.rmSync(checksumsPath, { force: true });
   const expectedChecksum = parseChecksum(checksumsContent, asset);
   if (!expectedChecksum) {
     throw new Error(`Checksum entry not found for ${asset}.`);
   }
   const archivePath = await downloadTool(`${baseUrl}${asset}`);
   const actualChecksum = await sha256File(archivePath);
-  fs4.rmSync(checksumsPath, { force: true });
   if (actualChecksum !== expectedChecksum) {
     fs4.rmSync(archivePath, { force: true });
     throw new Error(
@@ -24082,7 +24092,7 @@ async function run(opts) {
   await runCommands(pitPath, commands(inputs), pitDir, inputs.strict);
 }
 if (!process.env.VITEST) {
-  run().catch((err) => warning(err instanceof Error ? err.message : String(err)));
+  run().catch((err) => reportUnexpected(err, getInput("strict").trim().toLowerCase() === "true"));
 }
 export {
   resolvePitDir,

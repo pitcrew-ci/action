@@ -50,6 +50,8 @@ outputs:
     description: Full path to the installed pit binary.
   results-file:
     description: Path to the OTLP JSONL results file.
+  results-artifact:
+    description: Name of the uploaded results artifact. Set in the post step.
 runs:
   using: node24
   main: dist/main.js

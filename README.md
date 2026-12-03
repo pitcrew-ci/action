@@ -50,8 +50,7 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     env:
-      OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.PIT_OTLP_ENDPOINT }}
-      OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.PIT_OTLP_HEADERS }}
+      PIT_OTLP_ENDPOINT: ${{ secrets.PIT_OTLP_ENDPOINT }}
     steps:
       - uses: pitcrew-ci/action@v1
         with:
@@ -62,7 +61,10 @@ jobs:
         run: npm test
 
       - name: Export PitCrew results
-        if: always() && env.OTEL_EXPORTER_OTLP_ENDPOINT != ''
+        if: always() && env.PIT_OTLP_ENDPOINT != ''
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.PIT_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.PIT_OTLP_HEADERS }}
         run: pit export --endpoint
 ```
 
@@ -88,6 +90,9 @@ jobs:
 | --- | --- |
 | `pit-path` | Full path to the installed `pit` binary. |
 | `results-file` | Path to the `results.otlp.jsonl` file inside `PIT_DIR`. |
+| `results-artifact` | Name of the uploaded results artifact. The post step sets it. |
+
+The post step runs at the end of the job. Later steps of the same job cannot read its outputs. The post step writes the artifact name to the job log. Set `results-name` when you need a stable name, for example to download the artifact in a later job.
 
 ## Safety rules
 

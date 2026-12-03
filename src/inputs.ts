@@ -20,7 +20,7 @@ export interface Inputs {
 }
 
 const VALID_UNDERCUT = new Set<string>(["", "fast", "durable"]);
-const VERSION_PATTERN = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+const VERSION_PATTERN = /^\d+\.\d+\.\d+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
 const RESULTS_NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
 
 /**

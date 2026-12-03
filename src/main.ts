@@ -3,6 +3,7 @@
 import * as os from "node:os";
 import * as path from "node:path";
 import * as core from "@actions/core";
+import { reportUnexpected } from "./fail.js";
 import { type Inputs, readInputs } from "./inputs.js";
 import { install, type InstallOptions } from "./install.js";
 import { binaryName } from "./platform.js";
@@ -71,5 +72,5 @@ export async function run(opts?: RunOptions): Promise<void> {
 }
 
 if (!process.env.VITEST) {
-  run().catch((err) => core.warning(err instanceof Error ? err.message : String(err)));
+  run().catch((err) => reportUnexpected(err, core.getInput("strict").trim().toLowerCase() === "true"));
 }

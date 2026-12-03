@@ -110,6 +110,7 @@ export async function install(
   const baseUrl = resolveBaseUrl(version, opts?.baseUrl);
   const checksumsPath = await tc.downloadTool(`${baseUrl}checksums.txt`);
   const checksumsContent = fs.readFileSync(checksumsPath, "utf8");
+  fs.rmSync(checksumsPath, { force: true });
   const expectedChecksum = parseChecksum(checksumsContent, asset);
   if (!expectedChecksum) {
     throw new Error(`Checksum entry not found for ${asset}.`);
@@ -117,7 +118,6 @@ export async function install(
 
   const archivePath = await tc.downloadTool(`${baseUrl}${asset}`);
   const actualChecksum = await sha256File(archivePath);
-  fs.rmSync(checksumsPath, { force: true });
   if (actualChecksum !== expectedChecksum) {
     fs.rmSync(archivePath, { force: true });
     throw new Error(
