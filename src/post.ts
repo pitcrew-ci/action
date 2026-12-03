@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { DefaultArtifactClient } from "@actions/artifact";
+import * as core from "@actions/core";
+import * as exec from "@actions/exec";
+import { pitEnv } from "./run.js";
+
+/**
+ * Report a post-step error using strict mode or a warning annotation.
+ */
+function handleFailure(err: unknown, strict: boolean): void {
+  const message = err instanceof Error ? err.message : String(err);
+  if (strict) {
+    core.setFailed(message);
+  } else {
+    core.warning(message);
+  }
+}
+
+/**
+ * Run the PitCrew summary command and optionally upload the results file.
+ */
+export async function post(): Promise<void> {
+  const pitPath = core.getState("pit-path");
+  if (!pitPath) {
+    return;
+  }
+
+  const resultsFile = core.getState("results-file");
+  const pitDir = core.getState("pit-dir") || (resultsFile ? path.dirname(resultsFile) : "");
+  const runSummary = core.getState("summary") === "true";
+  const uploadResults = core.getState("upload-results") === "true";
+  const strict = core.getState("strict") === "true";
+
+  if (runSummary) {
+    try {
+      await exec.exec(pitPath, ["summary"], { env: pitEnv(pitDir) });
+    } catch (err) {
+      handleFailure(err, strict);
+    }
+  }
+
+  if (uploadResults && resultsFile && fs.existsSync(resultsFile)) {
+    const job = process.env.GITHUB_JOB || "job";
+    const attempt = process.env.GITHUB_RUN_ATTEMPT || "1";
+    const artifactName = `pitcrew-results-${job}-${attempt}`;
+
+    try {
+      const client = new DefaultArtifactClient();
+      await client.uploadArtifact(artifactName, [resultsFile], path.dirname(resultsFile));
+    } catch (err) {
+      handleFailure(err, strict);
+    }
+  }
+}
+
+if (!process.env.VITEST) {
+  void post();
+}
