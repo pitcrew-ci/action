@@ -192,7 +192,7 @@ jobs:
         env:
           PIT_PATH: ${{ steps.pit.outputs.pit-path }}
         run: |
-          "$PIT_PATH" summary | tee summary.md
+          env -u GITHUB_STEP_SUMMARY "$PIT_PATH" summary | tee summary.md
           grep -q '^| python3 | 50 |' summary.md
 
   # The workaround for a container job where JavaScript actions do not run:
@@ -231,5 +231,5 @@ jobs:
 
       - name: Check the count
         run: |
-          pit summary | tee summary.md
+          env -u GITHUB_STEP_SUMMARY pit summary | tee summary.md
           grep -q '^| python3 | 50 |' summary.md
