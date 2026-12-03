@@ -65,7 +65,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.1.0' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.1.1' }}
           undercut: fast
           telemetry: 'true'
           upload-results: 'true'

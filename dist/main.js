@@ -23362,7 +23362,7 @@ function reportUnexpected(err, strict) {
 }
 
 // src/version.ts
-var PIT_VERSION = "0.1.0";
+var PIT_VERSION = "0.1.1";
 
 // src/inputs.ts
 var VALID_UNDERCUT = /* @__PURE__ */ new Set(["", "fast", "durable"]);

@@ -78,7 +78,7 @@ Run `pit summary` before `pit export`. The summary command converts the sync rec
 
 | Name | Default | Description |
 | --- | --- | --- |
-| `version` | `0.1.0` | Version of `pit` to install without a leading `v`. |
+| `version` | `0.1.1` | Version of `pit` to install without a leading `v`. |
 | `undercut` | `""` | Undercut profile to apply (`fast`, `durable`, or empty to skip). |
 | `nosync` | `skip` | Mode for nosync during undercut (`skip`, `count`, or `off`). |
 | `tmpfs` | `""` | Multi-line list of `DIR:SIZE` entries for `--tmpfs`. |
