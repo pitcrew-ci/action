@@ -156,3 +156,87 @@ jobs:
             --jq '.jobs[] | select(.name == env.JOB_NAME) | .steps[] | select(.name | startswith("Post Run")) | .conclusion' > post.txt
           cat post.txt
           grep -qx success post.txt
+
+  # The action in an Alpine container job. The runner supports JavaScript
+  # actions in an Alpine container on x64 only. On arm64 it stops with an
+  # error at the first "uses" step. The arm64 job below uses the workaround.
+  alpine-x64:
+    needs: test
+    runs-on: ubuntu-24.04
+    container: alpine:3.22
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run PitCrew action
+        id: pit
+        uses: ./
+        with:
+          version: ${{ vars.PIT_E2E_VERSION || '0.1.1' }}
+          undercut: fast
+          nosync: count
+          allow-fork: 'true'
+          strict: 'true'
+
+      - name: Call fsync
+        run: |
+          apk add --no-cache python3
+          python3 -c "
+          import os
+          f = open('/tmp/a.dat', 'w')
+          for i in range(50):
+              f.write('x'); f.flush(); os.fsync(f.fileno())
+          "
+
+      - name: Check the count
+        env:
+          PIT_PATH: ${{ steps.pit.outputs.pit-path }}
+        run: |
+          env -u GITHUB_STEP_SUMMARY "$PIT_PATH" summary | tee summary.md
+          grep -q '^| python3 | 50 |' summary.md
+
+  # The workaround for a container job where JavaScript actions do not run:
+  # install pit with curl and check the file with checksums.txt.
+  alpine-arm64:
+    needs: test
+    runs-on: ubuntu-24.04-arm
+    container: alpine:3.22
+    env:
+      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.1.1' }}
+    steps:
+      - name: Install pit
+        run: |
+          apk add --no-cache curl python3
+          base="https://github.com/pitcrew-ci/pit/releases/download/v${PIT_VERSION}"
+          file="pit_${PIT_VERSION}_linux_arm64.tar.gz"
+          curl -fsSLO "$base/$file"
+          curl -fsSLO "$base/checksums.txt"
+          grep " $file\$" checksums.txt | sha256sum -c -
+          tar -xzf "$file" pit
+          install -m 0755 pit /usr/local/bin/pit
+          pit version
+
+      - name: Show the runner variables
+        run: env | grep -E '^(RUNNER_ENVIRONMENT|GITHUB_ACTIONS)=' || true
+
+      - name: Undercut in skip mode
+        run: |
+          pit undercut --nosync skip 2>&1 | tee undercut.txt
+          grep -q 'mode skip' undercut.txt
+
+      - name: Undercut in count mode
+        run: pit undercut --nosync count
+
+      - name: Call fsync
+        run: |
+          python3 -c "
+          import os
+          f = open('/tmp/a.dat', 'w')
+          for i in range(50):
+              f.write('x'); f.flush(); os.fsync(f.fileno())
+          "
+
+      - name: Check the count
+        run: |
+          env -u GITHUB_STEP_SUMMARY pit summary | tee summary.md
+          grep -q '^| python3 | 50 |' summary.md
