@@ -156,3 +156,37 @@ jobs:
             --jq '.jobs[] | select(.name == env.JOB_NAME) | .steps[] | select(.name | startswith("Post Run")) | .conclusion' > post.txt
           cat post.txt
           grep -qx success post.txt
+
+  # A probe: does the action run in an Alpine container job? Each step has
+  # continue-on-error, so the job records the result of each step.
+  alpine-probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    container: alpine:3.22
+    steps:
+      - name: Check out repository
+        id: checkout
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run PitCrew action
+        id: pit
+        if: steps.checkout.outcome == 'success'
+        continue-on-error: true
+        uses: ./
+        with:
+          version: '0.1.1'
+          undercut: fast
+          allow-fork: 'true'
+          strict: 'true'
+
+      - name: Report
+        run: |
+          echo "checkout: ${{ steps.checkout.outcome }}"
+          echo "action: ${{ steps.pit.outcome }}"
+          cat /etc/alpine-release
