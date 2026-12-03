@@ -34,7 +34,7 @@ export function commands(inputs: Inputs): string[][] {
   }
 
   if (inputs.telemetry) {
-    list.push(["telemetry"]);
+    list.push(inputs.strict ? ["telemetry", "--strict"] : ["telemetry"]);
   }
 
   return list;

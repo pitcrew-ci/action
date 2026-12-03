@@ -60,6 +60,10 @@ jobs:
       - name: Run build
         run: npm test
 
+      - name: Summarize PitCrew results
+        if: always()
+        run: pit summary
+
       - name: Export PitCrew results
         if: always() && env.PIT_OTLP_ENDPOINT != ''
         env:
@@ -67,6 +71,8 @@ jobs:
           OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.PIT_OTLP_HEADERS }}
         run: pit export --endpoint
 ```
+
+Run `pit summary` before `pit export`. The summary command converts the sync records into metrics and writes them to the results file. The export command only reads the results file. Without the summary step, the export holds no sync metrics. The post step of the action runs `pit summary` again. Set `summary: false` if you do not want the second summary.
 
 ## Inputs
 
@@ -77,7 +83,7 @@ jobs:
 | `nosync` | `skip` | Mode for nosync during undercut (`skip`, `count`, or `off`). |
 | `tmpfs` | `""` | Multi-line list of `DIR:SIZE` entries for `--tmpfs`. |
 | `hygiene` | `false` | Pass `--hygiene` to `pit undercut`. |
-| `telemetry` | `false` | Run `pit telemetry` after `pit undercut`. |
+| `telemetry` | `false` | Run `pit telemetry` after `pit undercut`. With `strict: true`, the action also passes `--strict`. |
 | `summary` | `true` | Run `pit summary` during the post step. |
 | `upload-results` | `false` | Upload the results file as an artifact. The default name is `pitcrew-results-<job>-<attempt>-<6 random hex>`. |
 | `allow-fork` | `false` | Pass `--allow-fork` to `pit undercut`. |

@@ -100,15 +100,13 @@ describe("commands", () => {
     ]);
   });
 
-  it("telemetry returns only the telemetry command without strict", () => {
-    const result = commands(
-      baseInputs({
-        telemetry: true,
-        strict: true,
-      })
-    );
-
-    expect(result).toEqual([["telemetry"]]);
+  it("telemetry gets --strict only when strict is true", () => {
+    expect(commands(baseInputs({ telemetry: true, strict: true }))).toEqual([
+      ["telemetry", "--strict"],
+    ]);
+    expect(commands(baseInputs({ telemetry: true, strict: false }))).toEqual([
+      ["telemetry"],
+    ]);
   });
 
   it("allow-fork and strict flags passed to undercut only", () => {
@@ -132,7 +130,7 @@ describe("commands", () => {
         "--allow-fork",
         "--strict",
       ],
-      ["telemetry"],
+      ["telemetry", "--strict"],
     ]);
   });
 });

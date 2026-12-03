@@ -24016,7 +24016,7 @@ function commands(inputs) {
     list.push(args);
   }
   if (inputs.telemetry) {
-    list.push(["telemetry"]);
+    list.push(inputs.strict ? ["telemetry", "--strict"] : ["telemetry"]);
   }
   return list;
 }
