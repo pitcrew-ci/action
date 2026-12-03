@@ -60,6 +60,16 @@ export async function post(): Promise<void> {
       handleFailure(err, strict);
     }
   }
+
+  // Undo the host changes that undercut recorded. The command takes no other
+  // option. A failure is a warning, and it fails the job only in strict mode.
+  if (core.getState("undercut") === "true") {
+    try {
+      await exec.exec(pitPath, ["undercut", "--revert"], { env: pitEnv(pitDir) });
+    } catch (err) {
+      handleFailure(err, strict);
+    }
+  }
 }
 
 if (!process.env.VITEST) {

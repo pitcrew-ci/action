@@ -23362,7 +23362,7 @@ function reportUnexpected(err, strict) {
 }
 
 // src/version.ts
-var PIT_VERSION = "0.1.0";
+var PIT_VERSION = "0.1.1";
 
 // src/inputs.ts
 var VALID_UNDERCUT = /* @__PURE__ */ new Set(["", "fast", "durable"]);
@@ -24089,6 +24089,7 @@ async function run(opts) {
   saveState("upload-results", String(inputs.uploadResults));
   saveState("strict", String(inputs.strict));
   saveState("results-name", inputs.resultsName);
+  saveState("undercut", String(inputs.undercut !== ""));
   await runCommands(pitPath, commands(inputs), pitDir, inputs.strict);
 }
 if (!process.env.VITEST) {

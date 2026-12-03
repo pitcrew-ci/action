@@ -78,7 +78,7 @@ Run `pit summary` before `pit export`. The summary command converts the sync rec
 
 | Name | Default | Description |
 | --- | --- | --- |
-| `version` | `0.1.0` | Version of `pit` to install without a leading `v`. |
+| `version` | `0.1.1` | Version of `pit` to install without a leading `v`. |
 | `undercut` | `""` | Undercut profile to apply (`fast`, `durable`, or empty to skip). |
 | `nosync` | `skip` | Mode for nosync during undercut (`skip`, `count`, or `off`). |
 | `tmpfs` | `""` | Multi-line list of `DIR:SIZE` entries for `--tmpfs`. |
@@ -103,6 +103,7 @@ The post step runs at the end of the job. Later steps of the same job cannot rea
 ## Safety rules
 
 - This action does not fail your job unless you set `strict: true`.
+- When `undercut` is set, the post step runs `pit undercut --revert` to undo the host changes. A revert failure is a warning, or a job failure with `strict: true`.
 - This action validates inputs before any download and fails immediately on an invalid input value.
 - This action verifies the SHA-256 checksum of every downloaded archive against `checksums.txt` before extraction.
 - On a checksum mismatch, this action rejects the download and extracts no files.
@@ -110,6 +111,12 @@ The post step runs at the end of the job. Later steps of the same job cannot rea
 - If the main step fails before `pit` installs, the post step exits quietly with no error.
 - On a pull request from a fork, pit uses the `durable` profile in place of `fast`, unless you set `allow-fork: true`.
 - This action accepts only a strict version such as `0.1.0` in `version`. It rejects any other text before a download.
+
+## Release
+
+1. Push a tag `vX.Y.Z` (for example `v1.0.0`). The release workflow moves the major tag (`v1`) and creates the GitHub Release for the tag.
+2. To list the action in the GitHub Marketplace, open the new release in the GitHub web interface and choose "Edit". Select "Publish this Action to the GitHub Marketplace". Accept the terms and save. The API and the `gh` command cannot do this step.
+3. The Marketplace needs `name`, `description` and `branding` in `action.yml`. The file has them.
 
 ## Credits
 

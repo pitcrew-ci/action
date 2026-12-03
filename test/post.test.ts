@@ -216,4 +216,41 @@ describe("post", () => {
     expect(mockCore.warning).not.toHaveBeenCalled();
     expect(mockCore.setFailed).not.toHaveBeenCalled();
   });
+
+  describe("undercut revert", () => {
+    const base = { "pit-path": "/opt/pit/pit", "pit-dir": "/tmp/pit" };
+    const withState = (extra: Record<string, string>) =>
+      mockCore.getState.mockImplementation((n: string) => ({ ...base, ...extra })[n] ?? "");
+
+    it("runs pit undercut --revert with PIT_DIR when undercut ran", async () => {
+      withState({ undercut: "true" });
+      await post();
+      expect(mockExec.exec).toHaveBeenCalledWith(
+        "/opt/pit/pit",
+        ["undercut", "--revert"],
+        expect.objectContaining({ env: expect.objectContaining({ PIT_DIR: "/tmp/pit" }) })
+      );
+    });
+
+    it("does not run the revert when undercut did not run", async () => {
+      withState({ undercut: "false" });
+      await post();
+      expect(mockExec.exec).not.toHaveBeenCalledWith("/opt/pit/pit", ["undercut", "--revert"], expect.anything());
+    });
+
+    it("warns and does not fail when the revert fails and strict is off", async () => {
+      withState({ undercut: "true", strict: "false" });
+      mockExec.exec.mockRejectedValue(new Error("revert failed"));
+      await post();
+      expect(mockCore.warning).toHaveBeenCalledWith("revert failed");
+      expect(mockCore.setFailed).not.toHaveBeenCalled();
+    });
+
+    it("fails the job when the revert fails and strict is on", async () => {
+      withState({ undercut: "true", strict: "true" });
+      mockExec.exec.mockRejectedValue(new Error("revert failed"));
+      await post();
+      expect(mockCore.setFailed).toHaveBeenCalledWith("revert failed");
+    });
+  });
 });
