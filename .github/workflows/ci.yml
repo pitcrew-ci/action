@@ -203,7 +203,6 @@ jobs:
     container: alpine:3.22
     env:
       PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.1.1' }}
-      PIT_RUNNER_EPHEMERAL: '1'
     steps:
       - name: Install pit
         run: |
@@ -216,6 +215,14 @@ jobs:
           tar -xzf "$file" pit
           install -m 0755 pit /usr/local/bin/pit
           pit version
+
+      - name: Show the runner variables
+        run: env | grep -E '^(RUNNER_ENVIRONMENT|GITHUB_ACTIONS)=' || true
+
+      - name: Undercut in skip mode
+        run: |
+          pit undercut --nosync skip 2>&1 | tee undercut.txt
+          grep -q 'mode skip' undercut.txt
 
       - name: Undercut in count mode
         run: pit undercut --nosync count
