@@ -10,7 +10,7 @@ This workflow installs `pit` and adds it to `PATH`.
 
 ```yaml
 steps:
-  - uses: pitcrew-ci/action@v1
+  - uses: pitcrew-ci/action@v0
   - run: pit version
 ```
 
@@ -20,7 +20,7 @@ This workflow installs `pit` and applies the `fast` undercut profile.
 
 ```yaml
 steps:
-  - uses: pitcrew-ci/action@v1
+  - uses: pitcrew-ci/action@v0
     with:
       undercut: fast
       tmpfs: |
@@ -34,7 +34,7 @@ This workflow collects runner telemetry and uploads the OTLP results file as an 
 
 ```yaml
 steps:
-  - uses: pitcrew-ci/action@v1
+  - uses: pitcrew-ci/action@v0
     with:
       undercut: fast
       telemetry: true
@@ -52,7 +52,7 @@ jobs:
     env:
       PIT_OTLP_ENDPOINT: ${{ secrets.PIT_OTLP_ENDPOINT }}
     steps:
-      - uses: pitcrew-ci/action@v1
+      - uses: pitcrew-ci/action@v0
         with:
           undercut: fast
           telemetry: true
