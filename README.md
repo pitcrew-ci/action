@@ -100,6 +100,49 @@ Run `pit summary` before `pit export`. The summary command converts the sync rec
 
 The post step runs at the end of the job. Later steps of the same job cannot read its outputs. The post step writes the artifact name to the job log. Set `results-name` when you need a stable name, for example to download the artifact in a later job.
 
+## Alpine and other musl containers
+
+The action runs in a container job on Alpine with these limits.
+
+- On an x64 runner, the action works in `container: alpine:3.22`. The runner
+  supplies a Node.js for Alpine. The action installs the musl build of
+  libnosync. This is tested in CI (job `alpine-x64`).
+- On an arm64 runner, the runner refuses every JavaScript action in an Alpine
+  container. The error is "JavaScript Actions in Alpine containers are only
+  supported on x64 Linux runners". `actions/checkout` fails in the same way,
+  so this limit is not specific to this action.
+- On x64, the host `docker` program prints "cannot be preloaded" lines. The
+  runner passes `LD_PRELOAD` to `docker exec` on the host. The host ignores
+  the missing file. The lines are harmless.
+
+The workaround for arm64 (and for any container without Node.js): do not use
+`uses` steps. Install pit with `curl` and check it with `checksums.txt`.
+
+```yaml
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    container: alpine:3.22
+    steps:
+      - name: Install pit
+        run: |
+          apk add --no-cache curl
+          version=0.1.1
+          base="https://github.com/pitcrew-ci/pit/releases/download/v${version}"
+          file="pit_${version}_linux_arm64.tar.gz"
+          curl -fsSLO "$base/$file"
+          curl -fsSLO "$base/checksums.txt"
+          grep " $file\$" checksums.txt | sha256sum -c -
+          tar -xzf "$file" pit
+          install -m 0755 pit /usr/local/bin/pit
+      - name: Undercut
+        run: pit undercut --nosync skip
+```
+
+pit writes `LD_PRELOAD` to `GITHUB_ENV`, so the next steps get it. The job
+checks out the code with `git clone` (install `git`) because `actions/checkout`
+does not run on arm64 Alpine.
+
 ## Safety rules
 
 - This action does not fail your job unless you set `strict: true`.
