@@ -157,12 +157,40 @@ describe("post", () => {
     expect(mockExec.exec).not.toHaveBeenCalled();
     expect(mockUploadArtifact).toHaveBeenCalledTimes(1);
     expect(mockUploadArtifact).toHaveBeenCalledWith(
-      "pitcrew-results-build-2",
+      expect.stringMatching(/^pitcrew-results-build-2-[0-9a-f]{6}$/),
       [resultsFile],
       pitDir
     );
     expect(mockCore.warning).not.toHaveBeenCalled();
     expect(mockCore.setFailed).not.toHaveBeenCalled();
+  });
+
+  it("two calls give different artifact names, and results-name overrides", async () => {
+    process.env.GITHUB_JOB = "build";
+    process.env.GITHUB_RUN_ATTEMPT = "1";
+    const pitDir = path.join(workDir, "pitcrew");
+    fs.mkdirSync(pitDir, { recursive: true });
+    const resultsFile = path.join(pitDir, "results.otlp.jsonl");
+    fs.writeFileSync(resultsFile, "{}\n", "utf8");
+    const state: Record<string, string> = {
+      "pit-path": "/opt/pit/pit",
+      "results-file": resultsFile,
+      "pit-dir": pitDir,
+      summary: "false",
+      "upload-results": "true",
+      strict: "false",
+    };
+    mockCore.getState.mockImplementation((name) => state[name] ?? "");
+
+    await post();
+    await post();
+    const [a, b] = mockUploadArtifact.mock.calls.map((c) => c[0]);
+    expect(a).not.toBe(b);
+
+    mockUploadArtifact.mockClear();
+    state["results-name"] = "my-name";
+    await post();
+    expect(mockUploadArtifact.mock.calls[0][0]).toBe("my-name");
   });
 
   it("post skips upload when results file does not exist", async () => {

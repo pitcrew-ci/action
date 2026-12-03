@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as tc from "@actions/tool-cache";
+import { validateVersion } from "./inputs.js";
 import { assetName, binaryName } from "./platform.js";
 
 const DEFAULT_RELEASE_HOST = "https://github.com/pitcrew-ci/pit/releases/download";
@@ -89,9 +90,10 @@ function findBinary(rootDir: string, targetName: string): string | null {
  * Install the requested version of pit and return the folder that holds the binary.
  */
 export async function install(
-  version: string,
+  versionInput: string,
   opts?: InstallOptions
 ): Promise<string> {
+  const version = validateVersion(versionInput);
   const platform = opts?.platform ?? process.platform;
   const arch = opts?.arch ?? process.arch;
   const asset = assetName(version, platform, arch);
@@ -115,7 +117,9 @@ export async function install(
 
   const archivePath = await tc.downloadTool(`${baseUrl}${asset}`);
   const actualChecksum = await sha256File(archivePath);
+  fs.rmSync(checksumsPath, { force: true });
   if (actualChecksum !== expectedChecksum) {
+    fs.rmSync(archivePath, { force: true });
     throw new Error(
       `Checksum mismatch for ${asset}: expected ${expectedChecksum}, got ${actualChecksum}.`
     );

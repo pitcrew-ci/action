@@ -18,7 +18,7 @@ inputs:
     required: false
     default: ''
   hygiene:
-    description: Run runner disk hygiene during undercut.
+    description: Stop background services of the runner image during undercut.
     required: false
     default: 'false'
   telemetry:
@@ -37,6 +37,10 @@ inputs:
     description: Allow undercut to run on pull requests from forks.
     required: false
     default: 'false'
+  results-name:
+    description: Name of the results artifact. Default is pitcrew-results-JOB-ATTEMPT-RANDOM.
+    required: false
+    default: ''
   strict:
     description: Fail the job if install or pit commands fail.
     required: false

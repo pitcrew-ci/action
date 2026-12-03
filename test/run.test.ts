@@ -38,6 +38,7 @@ function baseInputs(overrides: Partial<Inputs> = {}): Inputs {
     telemetry: false,
     summary: true,
     uploadResults: false,
+    resultsName: "",
     allowFork: false,
     strict: false,
     ...overrides,

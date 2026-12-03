@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { DefaultArtifactClient } from "@actions/artifact";
@@ -45,7 +46,9 @@ export async function post(): Promise<void> {
   if (uploadResults && resultsFile && fs.existsSync(resultsFile)) {
     const job = process.env.GITHUB_JOB || "job";
     const attempt = process.env.GITHUB_RUN_ATTEMPT || "1";
-    const artifactName = `pitcrew-results-${job}-${attempt}`;
+    const custom = core.getState("results-name");
+    const artifactName =
+      custom || `pitcrew-results-${job}-${attempt}-${randomBytes(3).toString("hex")}`;
 
     try {
       const client = new DefaultArtifactClient();
@@ -57,5 +60,5 @@ export async function post(): Promise<void> {
 }
 
 if (!process.env.VITEST) {
-  void post();
+  post().catch((err) => core.warning(err instanceof Error ? err.message : String(err)));
 }

@@ -16,9 +16,27 @@ export interface Inputs {
   uploadResults: boolean;
   allowFork: boolean;
   strict: boolean;
+  resultsName: string;
 }
 
 const VALID_UNDERCUT = new Set<string>(["", "fast", "durable"]);
+const VERSION_PATTERN = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+const RESULTS_NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
+
+/**
+ * Check a pit version. One leading "v" is removed. Return the clean version.
+ * Throw an error when the text is not a strict semantic version.
+ */
+export function validateVersion(raw: string): string {
+  const version = raw.trim().replace(/^v/, "");
+  if (!VERSION_PATTERN.test(version)) {
+    throw new Error(
+      `Invalid version: "${raw}". Use a version such as 0.1.0 or 0.2.0-rc.1.`
+    );
+  }
+  return version;
+}
+
 const VALID_NOSYNC = new Set<string>(["skip", "count", "off"]);
 
 /**
@@ -44,7 +62,8 @@ function parseBoolean(name: string, raw: string, fallback: boolean): boolean {
  * Parse and validate all action inputs from a getter function.
  */
 export function readInputs(get: (name: string) => string): Inputs {
-  const version = get("version").trim() || PIT_VERSION;
+  const versionRaw = get("version").trim();
+  const version = versionRaw === "" ? PIT_VERSION : validateVersion(versionRaw);
 
   const undercutRaw = get("undercut").trim();
   if (!VALID_UNDERCUT.has(undercutRaw)) {
@@ -65,6 +84,13 @@ export function readInputs(get: (name: string) => string): Inputs {
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
 
+  const resultsName = get("results-name").trim();
+  if (resultsName !== "" && !RESULTS_NAME_PATTERN.test(resultsName)) {
+    throw new Error(
+      `Invalid results-name: "${resultsName}". Use letters, digits, dot, underscore or dash (100 characters at most).`
+    );
+  }
+
   return {
     version,
     undercut: undercutRaw as UndercutProfile,
@@ -76,5 +102,6 @@ export function readInputs(get: (name: string) => string): Inputs {
     uploadResults: parseBoolean("upload-results", get("upload-results"), false),
     allowFork: parseBoolean("allow-fork", get("allow-fork"), false),
     strict: parseBoolean("strict", get("strict"), false),
+    resultsName,
   };
 }

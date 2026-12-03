@@ -23356,6 +23356,17 @@ var PIT_VERSION = "0.1.0";
 
 // src/inputs.ts
 var VALID_UNDERCUT = /* @__PURE__ */ new Set(["", "fast", "durable"]);
+var VERSION_PATTERN = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
+var RESULTS_NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
+function validateVersion(raw) {
+  const version = raw.trim().replace(/^v/, "");
+  if (!VERSION_PATTERN.test(version)) {
+    throw new Error(
+      `Invalid version: "${raw}". Use a version such as 0.1.0 or 0.2.0-rc.1.`
+    );
+  }
+  return version;
+}
 var VALID_NOSYNC = /* @__PURE__ */ new Set(["skip", "count", "off"]);
 function parseBoolean(name, raw, fallback) {
   const value = raw.trim().toLowerCase();
@@ -23373,7 +23384,8 @@ function parseBoolean(name, raw, fallback) {
   );
 }
 function readInputs(get) {
-  const version = get("version").trim() || PIT_VERSION;
+  const versionRaw = get("version").trim();
+  const version = versionRaw === "" ? PIT_VERSION : validateVersion(versionRaw);
   const undercutRaw = get("undercut").trim();
   if (!VALID_UNDERCUT.has(undercutRaw)) {
     throw new Error(
@@ -23387,6 +23399,12 @@ function readInputs(get) {
     );
   }
   const tmpfs = get("tmpfs").split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0);
+  const resultsName = get("results-name").trim();
+  if (resultsName !== "" && !RESULTS_NAME_PATTERN.test(resultsName)) {
+    throw new Error(
+      `Invalid results-name: "${resultsName}". Use letters, digits, dot, underscore or dash (100 characters at most).`
+    );
+  }
   return {
     version,
     undercut: undercutRaw,
@@ -23397,7 +23415,8 @@ function readInputs(get) {
     summary: parseBoolean("summary", get("summary"), true),
     uploadResults: parseBoolean("upload-results", get("upload-results"), false),
     allowFork: parseBoolean("allow-fork", get("allow-fork"), false),
-    strict: parseBoolean("strict", get("strict"), false)
+    strict: parseBoolean("strict", get("strict"), false),
+    resultsName
   };
 }
 
@@ -23920,7 +23939,8 @@ function findBinary(rootDir, targetName) {
   }
   return null;
 }
-async function install(version, opts) {
+async function install(versionInput, opts) {
+  const version = validateVersion(versionInput);
   const platform2 = opts?.platform ?? process.platform;
   const arch3 = opts?.arch ?? process.arch;
   const asset = assetName(version, platform2, arch3);
@@ -23941,7 +23961,9 @@ async function install(version, opts) {
   }
   const archivePath = await downloadTool(`${baseUrl}${asset}`);
   const actualChecksum = await sha256File(archivePath);
+  fs4.rmSync(checksumsPath, { force: true });
   if (actualChecksum !== expectedChecksum) {
+    fs4.rmSync(archivePath, { force: true });
     throw new Error(
       `Checksum mismatch for ${asset}: expected ${expectedChecksum}, got ${actualChecksum}.`
     );
@@ -24056,10 +24078,11 @@ async function run(opts) {
   saveState("summary", String(inputs.summary));
   saveState("upload-results", String(inputs.uploadResults));
   saveState("strict", String(inputs.strict));
+  saveState("results-name", inputs.resultsName);
   await runCommands(pitPath, commands(inputs), pitDir, inputs.strict);
 }
 if (!process.env.VITEST) {
-  void run();
+  run().catch((err) => warning(err instanceof Error ? err.message : String(err)));
 }
 export {
   resolvePitDir,

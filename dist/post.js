@@ -61056,6 +61056,7 @@ var require_light = __commonJS({
 });
 
 // src/post.ts
+import { randomBytes } from "node:crypto";
 import * as fs7 from "node:fs";
 import * as path7 from "node:path";
 
@@ -106896,7 +106897,8 @@ async function post() {
   if (uploadResults && resultsFile && fs7.existsSync(resultsFile)) {
     const job = process.env.GITHUB_JOB || "job";
     const attempt = process.env.GITHUB_RUN_ATTEMPT || "1";
-    const artifactName = `pitcrew-results-${job}-${attempt}`;
+    const custom2 = getState("results-name");
+    const artifactName = custom2 || `pitcrew-results-${job}-${attempt}-${randomBytes(3).toString("hex")}`;
     try {
       const client2 = new DefaultArtifactClient();
       await client2.uploadArtifact(artifactName, [resultsFile], path7.dirname(resultsFile));
@@ -106906,7 +106908,7 @@ async function post() {
   }
 }
 if (!process.env.VITEST) {
-  void post();
+  post().catch((err) => warning(err instanceof Error ? err.message : String(err)));
 }
 export {
   post

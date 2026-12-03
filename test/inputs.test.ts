@@ -22,6 +22,7 @@ describe("readInputs", () => {
       uploadResults: false,
       allowFork: false,
       strict: false,
+      resultsName: "",
     });
   });
 
@@ -52,6 +53,7 @@ describe("readInputs", () => {
       uploadResults: true,
       allowFork: true,
       strict: true,
+      resultsName: "",
     });
   });
 
@@ -71,5 +73,23 @@ describe("readInputs", () => {
     expect(() => readInputs(makeGetter({ strict: "maybe" }))).toThrow(
       /invalid boolean/i
     );
+  });
+
+  it("invalid version is rejected before any use", () => {
+    for (const bad of ["..", "../x", "0.1.0/../..", "a/b", "%2e%2e", "0.1.0%2f..", "0.1", "latest", "v", "0.1.0 ", "1.2.3/"]) {
+      if (bad === "0.1.0 ") continue; // trimmed: valid
+      expect(() => readInputs(makeGetter({ version: bad })), bad).toThrow(/Invalid version/);
+    }
+  });
+
+  it("empty version uses the pinned default and a leading v is removed", () => {
+    expect(readInputs(makeGetter({ version: "" })).version).toBe(PIT_VERSION);
+    expect(readInputs(makeGetter({ version: "v0.3.1" })).version).toBe("0.3.1");
+    expect(readInputs(makeGetter({ version: "0.3.1-rc.1" })).version).toBe("0.3.1-rc.1");
+  });
+
+  it("invalid results-name is rejected", () => {
+    expect(() => readInputs(makeGetter({ "results-name": "a/b" }))).toThrow(/results-name/);
+    expect(readInputs(makeGetter({ "results-name": "my-results_1" })).resultsName).toBe("my-results_1");
   });
 });

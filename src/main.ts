@@ -65,10 +65,11 @@ export async function run(opts?: RunOptions): Promise<void> {
   core.saveState("summary", String(inputs.summary));
   core.saveState("upload-results", String(inputs.uploadResults));
   core.saveState("strict", String(inputs.strict));
+  core.saveState("results-name", inputs.resultsName);
 
   await runCommands(pitPath, commands(inputs), pitDir, inputs.strict);
 }
 
 if (!process.env.VITEST) {
-  void run();
+  run().catch((err) => core.warning(err instanceof Error ? err.message : String(err)));
 }

@@ -11,7 +11,7 @@ This workflow installs `pit` and adds it to `PATH`.
 ```yaml
 steps:
   - uses: pitcrew-ci/action@v1
-  - run: pit --version
+  - run: pit version
 ```
 
 ### Run undercut with the fast profile
@@ -46,21 +46,24 @@ steps:
 This workflow runs a follow-up step that exports the results file to a secret OTLP endpoint.
 
 ```yaml
-steps:
-  - id: pitcrew
-    uses: pitcrew-ci/action@v1
-    with:
-      undercut: fast
-      telemetry: true
-
-  - name: Run build
-    run: npm test
-
-  - name: Export PitCrew results
-    if: always() && secrets.PIT_OTLP_ENDPOINT != ''
+jobs:
+  test:
+    runs-on: ubuntu-24.04
     env:
-      PIT_OTLP_ENDPOINT: ${{ secrets.PIT_OTLP_ENDPOINT }}
-    run: pit export --endpoint "$PIT_OTLP_ENDPOINT"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.PIT_OTLP_ENDPOINT }}
+      OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.PIT_OTLP_HEADERS }}
+    steps:
+      - uses: pitcrew-ci/action@v1
+        with:
+          undercut: fast
+          telemetry: true
+
+      - name: Run build
+        run: npm test
+
+      - name: Export PitCrew results
+        if: always() && env.OTEL_EXPORTER_OTLP_ENDPOINT != ''
+        run: pit export --endpoint
 ```
 
 ## Inputs
@@ -74,8 +77,9 @@ steps:
 | `hygiene` | `false` | Pass `--hygiene` to `pit undercut`. |
 | `telemetry` | `false` | Run `pit telemetry` after `pit undercut`. |
 | `summary` | `true` | Run `pit summary` during the post step. |
-| `upload-results` | `false` | Upload the results file as artifact `pitcrew-results-<job>-<attempt>`. |
+| `upload-results` | `false` | Upload the results file as an artifact. The default name is `pitcrew-results-<job>-<attempt>-<6 random hex>`. |
 | `allow-fork` | `false` | Pass `--allow-fork` to `pit undercut`. |
+| `results-name` | `""` | Name of the results artifact. This replaces the default name. Use a unique name when the action runs twice in one run. |
 | `strict` | `false` | Fail the job when install, commands, summary, or upload fail. |
 
 ## Outputs
@@ -93,7 +97,8 @@ steps:
 - On a checksum mismatch, this action rejects the download and extracts no files.
 - On an unsupported platform or architecture, this action writes a warning annotation and lets the job continue.
 - If the main step fails before `pit` installs, the post step exits quietly with no error.
-- Undercut does not run on fork pull requests unless you set `allow-fork: true`.
+- On a pull request from a fork, pit uses the `durable` profile in place of `fast`, unless you set `allow-fork: true`.
+- This action accepts only a strict version such as `0.1.0` in `version`. It rejects any other text before a download.
 
 ## Credits
 

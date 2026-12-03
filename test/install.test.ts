@@ -368,3 +368,11 @@ describe("install", () => {
     expect(fs.readFileSync(exePath)).toEqual(fakeExe);
   });
 });
+
+describe("install version check", () => {
+  it("rejects a version that is not strict semver before any download", async () => {
+    for (const bad of ["../x", "0.1.0/../../evil", "%2e%2e", "", "latest"]) {
+      await expect(install(bad, { baseUrl: "http://127.0.0.1:1/" }), bad).rejects.toThrow(/Invalid version/);
+    }
+  });
+});
