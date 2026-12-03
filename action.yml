@@ -1,0 +1,53 @@
+name: PitCrew
+description: Install and run the PitCrew CLI on GitHub Actions runners.
+inputs:
+  version:
+    description: Version of pit to install without a leading v.
+    required: false
+    default: '0.1.0'
+  undercut:
+    description: Undercut profile to apply (fast, durable, or empty to skip).
+    required: false
+    default: ''
+  nosync:
+    description: Mode for nosync during undercut (skip, count, or off).
+    required: false
+    default: 'skip'
+  tmpfs:
+    description: Multi-line list of DIR:SIZE mounts for undercut.
+    required: false
+    default: ''
+  hygiene:
+    description: Run runner disk hygiene during undercut.
+    required: false
+    default: 'false'
+  telemetry:
+    description: Collect runner telemetry after undercut.
+    required: false
+    default: 'false'
+  summary:
+    description: Print the PitCrew summary in the post step.
+    required: false
+    default: 'true'
+  upload-results:
+    description: Upload the OTLP results file as a workflow artifact in the post step.
+    required: false
+    default: 'false'
+  allow-fork:
+    description: Allow undercut to run on pull requests from forks.
+    required: false
+    default: 'false'
+  strict:
+    description: Fail the job if install or pit commands fail.
+    required: false
+    default: 'false'
+outputs:
+  pit-path:
+    description: Full path to the installed pit binary.
+  results-file:
+    description: Path to the OTLP JSONL results file.
+runs:
+  using: node24
+  main: dist/main.js
+  post: dist/post.js
+  post-if: always()
