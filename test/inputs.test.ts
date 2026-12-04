@@ -27,6 +27,7 @@ describe("readInputs", () => {
       stableMtime: "",
       prepull: [],
       seccomp: "off",
+      npmEnv: "off",
     });
   });
 
@@ -61,6 +62,7 @@ describe("readInputs", () => {
       stableMtime: "",
       prepull: [],
       seccomp: "off",
+      npmEnv: "off",
     });
   });
 
@@ -113,9 +115,9 @@ describe("readInputs", () => {
     }
   });
 
-  it("pins pit 0.4.1 as the default and in action.yml", () => {
-    expect(PIT_VERSION).toBe("0.4.1");
-    expect(readFileSync(new URL("../action.yml", import.meta.url), "utf8")).toContain("default: '0.4.1'");
+  it("pins pit 0.4.2 as the default and in action.yml", () => {
+    expect(PIT_VERSION).toBe("0.4.2");
+    expect(readFileSync(new URL("../action.yml", import.meta.url), "utf8")).toContain("default: '0.4.2'");
   });
 
   it("parses the seccomp input: empty is off, file is kept", () => {
@@ -144,6 +146,31 @@ describe("readInputs", () => {
     expect(() => readInputs(makeGetter({ undercut: "fast", nosync: "count", seccomp: "file" }))).toThrow(/needs nosync "skip"/);
     expect(() => readInputs(makeGetter({ undercut: "fast", nosync: "off", seccomp: "file" }))).toThrow(/needs nosync "skip"/);
     expect(readInputs(makeGetter({ undercut: "durable", seccomp: "file" })).seccomp).toBe("file");
+  });
+
+  it("parses the npm-env input: empty is off, quiet is kept", () => {
+    expect(readInputs(makeGetter({ "npm-env": "" })).npmEnv).toBe("off");
+    expect(readInputs(makeGetter({ "npm-env": " off " })).npmEnv).toBe("off");
+    expect(readInputs(makeGetter({ undercut: "fast", "npm-env": " quiet " })).npmEnv).toBe("quiet");
+    expect(readInputs(makeGetter({ undercut: "durable", nosync: "off", "npm-env": "quiet" })).npmEnv).toBe("quiet");
+  });
+
+  it("throws on an invalid npm-env mode", () => {
+    expect(() => readInputs(makeGetter({ undercut: "fast", "npm-env": "on" }))).toThrow(/invalid npm-env/i);
+    expect(() => readInputs(makeGetter({ undercut: "fast", "npm-env": "QUIET" }))).toThrow(/invalid npm-env/i);
+  });
+
+  it("refuses npm-env quiet with a pit version before 0.4.2", () => {
+    expect(() => readInputs(makeGetter({ version: "0.4.1", undercut: "fast", "npm-env": "quiet" }))).toThrow(/needs pit 0\.4\.2/);
+    expect(() => readInputs(makeGetter({ version: "0.3.2", undercut: "fast", "npm-env": "quiet" }))).toThrow(/needs pit 0\.4\.2/);
+    expect(readInputs(makeGetter({ version: "0.4.2", undercut: "fast", "npm-env": "quiet" })).npmEnv).toBe("quiet");
+    expect(readInputs(makeGetter({ version: "0.4.2-rc.1", undercut: "fast", "npm-env": "quiet" })).npmEnv).toBe("quiet");
+    expect(readInputs(makeGetter({ version: "0.5.0", undercut: "fast", "npm-env": "quiet" })).npmEnv).toBe("quiet");
+    expect(readInputs(makeGetter({ version: "0.4.1", "npm-env": "off" })).npmEnv).toBe("off");
+  });
+
+  it("refuses npm-env quiet without an undercut profile", () => {
+    expect(() => readInputs(makeGetter({ "npm-env": "quiet" }))).toThrow(/needs an undercut profile/);
   });
 
   it("empty version uses the pinned default and a leading v is removed", () => {
