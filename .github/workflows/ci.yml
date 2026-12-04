@@ -61,7 +61,7 @@ jobs:
       # when the step of the action ends.
       - name: Remove the test image
         if: runner.os == 'Linux'
-        run: docker rmi -f postgres:17.2-alpine || true
+        run: docker rmi -f opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240 || true
 
       # Linux supports every undercut action, so strict mode must pass there.
       # macOS and Windows skip libnosync, tmpfs and hygiene. Strict mode
@@ -81,8 +81,11 @@ jobs:
           strict: ${{ runner.os == 'Linux' && 'true' || 'false' }}
           stable-mtime: blob
           # Docker is on the Linux runners only. The first image is a multi-arch
-          # image of some 100 MB. The second image does not exist.
-          prepull: ${{ runner.os == 'Linux' && fromJSON('"postgres:17.2-alpine\nregistry.invalid/pit/none:1"') || '' }}
+          # image of some 1,000 MB on x64 and 780 MB on arm64 (compressed).
+          # Its pull must last longer than the commands that run after the pull
+          # starts in the action step (telemetry takes about 60 s). The second
+          # image does not exist.
+          prepull: ${{ runner.os == 'Linux' && fromJSON('"opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240\nregistry.invalid/pit/none:1"') || '' }}
 
       # This step follows the action step directly. It proves that the pull
       # worker outlives the step that started it.
@@ -91,7 +94,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pidfile=$(find "${PIT_DIR:-$RUNNER_TEMP/pitcrew}/prepull" -name '*.pid' | head -n 1)
+          dir="${PIT_DIR:-$RUNNER_TEMP/pitcrew}/prepull"
+          # Diagnostic: show the state files of the pull worker first.
+          date -u +%FT%T.%NZ
+          ls -la --time-style=full-iso "$dir" || true
+          for f in "$dir"/*.done "$dir"/*.log "$dir"/*.images; do
+            [ -e "$f" ] || continue
+            echo "== $f"
+            cat "$f" || true
+          done
+          pidfile=$(find "$dir" -name '*.pid' | head -n 1)
           test -n "$pidfile"
           pid=$(tr -d '[:space:]' < "$pidfile")
           kill -0 "$pid"
@@ -117,9 +129,9 @@ jobs:
           test -z "$(git status --porcelain)"
           # The pull started in the step of the action. This step reads its result.
           pit garage prepull --wait 2>&1 | tee wait.log
-          grep -q 'pit garage: postgres:17.2-alpine applied: ' wait.log
+          grep -qF 'pit garage: opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240 applied: ' wait.log
           grep -q 'pit garage: registry.invalid/pit/none:1 failed: ' wait.log
-          docker image inspect postgres:17.2-alpine > /dev/null
+          docker image inspect opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240 > /dev/null
 
       - name: Verify results file
         shell: bash
