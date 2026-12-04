@@ -79,6 +79,12 @@ describe("readInputs", () => {
     expect(readInputs(makeGetter({ version: "0.3.2" })).version).toBe("0.3.2");
   });
 
+  it("accepts the exact 0.4.0 boundary and refuses a 0.3 pre-release", () => {
+    expect(readInputs(makeGetter({ version: "0.4.0", "stable-mtime": "blob", prepull: "redis:8" })).stableMtime).toBe("blob");
+    expect(() => readInputs(makeGetter({ version: "0.3.9-rc.1", "stable-mtime": "blob" }))).toThrow(/need pit 0\.4\.0/);
+    expect(readInputs(makeGetter({ version: "0.3.2", "stable-mtime": "" })).stableMtime).toBe("");
+  });
+
   it("invalid profile throws an input error", () => {
     expect(() => readInputs(makeGetter({ undercut: "turbo" }))).toThrow(
       /invalid undercut/i

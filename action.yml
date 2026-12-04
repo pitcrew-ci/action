@@ -22,11 +22,11 @@ inputs:
     required: false
     default: 'false'
   stable-mtime:
-    description: Set stable file times in the workspace for the Go test cache (blob, fixed, or empty to skip). Put the action after actions/checkout.
+    description: Set stable file times in the workspace for the Go test cache (blob, fixed, or empty to skip). Needs pit 0.4.0 or later. Put the action after actions/checkout and before any step that changes tracked files.
     required: false
     default: ''
   prepull:
-    description: Multi-line list of container images to pull in the background.
+    description: Multi-line list of container images to pull in the background. Needs pit 0.4.0 or later.
     required: false
     default: ''
   telemetry:

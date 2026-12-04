@@ -46,7 +46,10 @@ steps:
 
 - `stable-mtime` sets a stable modification time on each file in the
   workspace. `go test` then uses its cache after a new checkout. Put the
-  action after `actions/checkout`. When the workspace is empty, pit prints a
+  action after `actions/checkout` and before any step that changes tracked
+  files, for example code generation. The mode `blob` reads the times from
+  the git index. The step `actions/setup-go` changes no tracked file, so it
+  can stay between the checkout and the action. When the workspace is empty, pit prints a
   skip line. The mode `blob` makes the time from the git blob id of each
   file. The mode `fixed` gives each file the same time, and `go test` can
   report an old result when a test data file changes and keeps its size.

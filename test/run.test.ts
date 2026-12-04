@@ -64,6 +64,12 @@ describe("commands", () => {
     ]);
   });
 
+  it("gives prepull no strict flag", () => {
+    expect(commands(baseInputs({ prepull: ["redis:8"], strict: true }))).toEqual([
+      ["garage", "prepull", "--", "redis:8"],
+    ]);
+  });
+
   it("install only returns an empty command list", () => {
     expect(commands(baseInputs())).toEqual([]);
   });
