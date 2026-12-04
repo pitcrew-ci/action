@@ -65,7 +65,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.1.1' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.2.0' }}
           undercut: fast
           telemetry: 'true'
           upload-results: 'true'
@@ -172,7 +172,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.1.1' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.2.0' }}
           undercut: fast
           nosync: count
           allow-fork: 'true'
@@ -202,7 +202,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     container: alpine:3.22
     env:
-      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.1.1' }}
+      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.2.0' }}
     steps:
       - name: Install pit
         run: |
