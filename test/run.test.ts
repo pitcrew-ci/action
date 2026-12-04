@@ -46,6 +46,7 @@ function baseInputs(overrides: Partial<Inputs> = {}): Inputs {
     stableMtime: "",
     prepull: [],
     seccomp: "off",
+    npmEnv: "off",
     ...overrides,
   };
 }
@@ -85,6 +86,24 @@ describe("commands", () => {
     expect(commands(baseInputs({ undercut: "fast" }))).toEqual([
       ["undercut", "--profile", "fast", "--nosync", "skip"],
     ]);
+  });
+
+  it("adds --npm-env quiet to the undercut command only", () => {
+    expect(commands(baseInputs({ undercut: "fast", npmEnv: "quiet", stableMtime: "blob", telemetry: true, strict: true }))).toEqual([
+      ["undercut", "--profile", "fast", "--nosync", "skip", "--npm-env", "quiet", "--strict"],
+      ["undercut", "stable-mtime", "--time", "blob", "--strict"],
+      ["telemetry", "--strict"],
+    ]);
+  });
+
+  it("puts --npm-env after --seccomp", () => {
+    expect(commands(baseInputs({ undercut: "fast", seccomp: "file", npmEnv: "quiet" }))).toEqual([
+      ["undercut", "--profile", "fast", "--nosync", "skip", "--seccomp", "file", "--npm-env", "quiet"],
+    ]);
+  });
+
+  it("gives no --npm-env argument when npm-env is off", () => {
+    expect(commands(baseInputs({ undercut: "fast" }))[0]).not.toContain("--npm-env");
   });
 
   it("install only returns an empty command list", () => {

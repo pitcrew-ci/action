@@ -6,6 +6,7 @@ export type UndercutProfile = "" | "fast" | "durable";
 export type NosyncMode = "skip" | "count" | "off";
 export type StableMtimeMode = "" | "fixed" | "blob";
 export type SeccompMode = "off" | "file";
+export type NpmEnvMode = "off" | "quiet";
 
 export interface Inputs {
   version: string;
@@ -22,6 +23,7 @@ export interface Inputs {
   stableMtime: StableMtimeMode;
   prepull: string[];
   seccomp: SeccompMode;
+  npmEnv: NpmEnvMode;
 }
 
 const VALID_UNDERCUT = new Set<string>(["", "fast", "durable"]);
@@ -45,6 +47,7 @@ export function validateVersion(raw: string): string {
 const VALID_STABLE_MTIME = new Set<string>(["", "fixed", "blob"]);
 const VALID_NOSYNC = new Set<string>(["skip", "count", "off"]);
 const VALID_SECCOMP = new Set<string>(["off", "file"]);
+const VALID_NPM_ENV = new Set<string>(["off", "quiet"]);
 
 /**
  * Return true when the version is the same as or later than the minimum.
@@ -150,6 +153,28 @@ export function readInputs(get: (name: string) => string): Inputs {
     }
   }
 
+  const npmEnvRaw = get("npm-env").trim() || "off";
+  if (!VALID_NPM_ENV.has(npmEnvRaw)) {
+    throw new Error(
+      `Invalid npm-env mode: "${npmEnvRaw}". Use "off" or "quiet".`
+    );
+  }
+  if (npmEnvRaw === "quiet") {
+    if (!versionAtLeast(version, [0, 4, 2])) {
+      throw new Error(
+        `The input npm-env needs pit 0.4.2 or later. The version is ${version}.`
+      );
+    }
+    // Without a profile, the action does not run pit undercut. pit would
+    // apply the fast profile when it gets no profile, so the action needs
+    // an explicit profile.
+    if (undercutRaw === "") {
+      throw new Error(
+        `The input npm-env "quiet" needs an undercut profile. Set undercut to "fast" or "durable".`
+      );
+    }
+  }
+
   const resultsName = get("results-name").trim();
   if (resultsName !== "" && !RESULTS_NAME_PATTERN.test(resultsName)) {
     throw new Error(
@@ -172,5 +197,6 @@ export function readInputs(get: (name: string) => string): Inputs {
     stableMtime: stableMtimeRaw as StableMtimeMode,
     prepull,
     seccomp: seccompRaw as SeccompMode,
+    npmEnv: npmEnvRaw as NpmEnvMode,
   };
 }

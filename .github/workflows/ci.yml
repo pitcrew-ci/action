@@ -73,7 +73,7 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.1' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.2' }}
           telemetry: 'false'
           summary: 'false'
           strict: 'true'
@@ -136,7 +136,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.1' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.2' }}
           undercut: fast
           telemetry: 'true'
           upload-results: 'true'
@@ -243,7 +243,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.1' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.2' }}
           undercut: fast
           seccomp: file
           # A fork pull request must keep the fast profile, so the checks hold.
@@ -277,6 +277,57 @@ jobs:
           pit undercut exec --seccomp -- "$RUNNER_TEMP/probe" child 2>&1 | tee exec.out
           grep -qF "applied: seccomp filter, $(uname -m), no_new_privs" exec.out
           test "$(grep -cxF fsync_badfd=0 exec.out)" = 2
+
+  # The npm quiet variables of pit 0.4.2. The action step writes them to
+  # GITHUB_ENV. Only later steps see them, so each check is in a later step.
+  # The case "user" sets NPM_CONFIG_AUDIT at job level. That value must stay.
+  # An empty job-level value counts as not set.
+  e2e-npm-env:
+    if: vars.PIT_E2E == 'true'
+    needs: test
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: default
+            audit: ''
+          - case: user
+            audit: 'true'
+    runs-on: ubuntu-24.04
+    env:
+      NPM_CONFIG_AUDIT: ${{ matrix.audit }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run PitCrew action
+        uses: ./
+        with:
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.2' }}
+          undercut: fast
+          npm-env: quiet
+          # A fork pull request must keep the fast profile, so the checks hold.
+          allow-fork: 'true'
+          strict: 'true'
+
+      - name: Check the quiet variables
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          set -euo pipefail
+          test "$NPM_CONFIG_FUND" = false
+          test "$NPM_CONFIG_UPDATE_NOTIFIER" = false
+          test "$NPM_CONFIG_PROGRESS" = false
+          if [ "$CASE" = user ]; then
+            # The value of the user wins.
+            test "$NPM_CONFIG_AUDIT" = true
+          else
+            test "$NPM_CONFIG_AUDIT" = false
+          fi
+          npm config get audit
 
   # The upload runs in the post step of the action. This job downloads the
   # artifact after the e2e job ended, so it proves that the upload worked.
@@ -354,7 +405,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.1' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.2' }}
           undercut: fast
           nosync: count
           allow-fork: 'true'
@@ -384,7 +435,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     container: alpine:3.22
     env:
-      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.1' }}
+      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.2' }}
     steps:
       - name: Install pit
         run: |

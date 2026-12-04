@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.4.2
+
+### Changes
+
+- The default pit version is 0.4.2. The action checks each download
+  against `checksums.txt` of the pit release, as before.
+
+### Features
+
+- New input `npm-env` (`off` or `quiet`, default `off`). With `quiet`, the
+  action runs `pit undercut ... --npm-env quiet` in its main step. pit sets
+  `NPM_CONFIG_AUDIT`, `NPM_CONFIG_FUND`, `NPM_CONFIG_UPDATE_NOTIFIER` and
+  `NPM_CONFIG_PROGRESS` to `false` through `GITHUB_ENV`, so the later steps
+  of the job get them. A variable that the job sets already keeps its value.
+- The input needs pit 0.4.2 or later and an `undercut` profile. Else the
+  action stops with an input error. The input has no other condition: it
+  works with each `nosync` mode.
+- The post step is unchanged. It runs `pit undercut --revert`. pit 0.4.2
+  clears each npm variable that it set in the same job and that still has
+  the value `false`. It writes an empty value, and npm ignores an empty
+  value. The post step runs after the last step of the job, so the revert is
+  not visible to your steps.
+
+### Limits
+
+- An environment variable is stronger than the `.npmrc` file of the project.
+  A project with `audit=true` in `.npmrc` loses that setting. Keep `npm-env`
+  `off` for such a project. A direct `npm audit` still runs.
+
+### Measurements
+
+These numbers come from the pit 0.4.2 release notes.
+
+- Bench run 47377255656 on `ubuntu-24.04` (n = 15). The cold `npm ci` took
+  78 % less time for helmet and 28 % less time for nest. The warm `npm ci`
+  took 13.6 % less time for helmet and 6.6 % less time for nest. pnpm and
+  yarn are not measured.
+- Diagnosis run 47391874365: the audit report has the same content. The
+  order of the entries can differ.
+
+### Tests
+
+- New e2e job `e2e-npm-env` on `ubuntu-24.04`. A later step checks that the
+  four variables are `false`. In a second case, the job sets
+  `NPM_CONFIG_AUDIT` to `true`, and a later step checks that it stays `true`.
+
 ## 0.4.1
 
 ### Changes

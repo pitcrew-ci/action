@@ -23362,7 +23362,7 @@ function reportUnexpected(err, strict) {
 }
 
 // src/version.ts
-var PIT_VERSION = "0.4.1";
+var PIT_VERSION = "0.4.2";
 
 // src/inputs.ts
 var VALID_UNDERCUT = /* @__PURE__ */ new Set(["", "fast", "durable"]);
@@ -23380,6 +23380,7 @@ function validateVersion(raw) {
 var VALID_STABLE_MTIME = /* @__PURE__ */ new Set(["", "fixed", "blob"]);
 var VALID_NOSYNC = /* @__PURE__ */ new Set(["skip", "count", "off"]);
 var VALID_SECCOMP = /* @__PURE__ */ new Set(["off", "file"]);
+var VALID_NPM_ENV = /* @__PURE__ */ new Set(["off", "quiet"]);
 function versionAtLeast(version, minimum) {
   const parts = version.split("-")[0].split(".").map(Number);
   for (let i = 0; i < 3; i++) {
@@ -23458,6 +23459,24 @@ function readInputs(get) {
       );
     }
   }
+  const npmEnvRaw = get("npm-env").trim() || "off";
+  if (!VALID_NPM_ENV.has(npmEnvRaw)) {
+    throw new Error(
+      `Invalid npm-env mode: "${npmEnvRaw}". Use "off" or "quiet".`
+    );
+  }
+  if (npmEnvRaw === "quiet") {
+    if (!versionAtLeast(version, [0, 4, 2])) {
+      throw new Error(
+        `The input npm-env needs pit 0.4.2 or later. The version is ${version}.`
+      );
+    }
+    if (undercutRaw === "") {
+      throw new Error(
+        `The input npm-env "quiet" needs an undercut profile. Set undercut to "fast" or "durable".`
+      );
+    }
+  }
   const resultsName = get("results-name").trim();
   if (resultsName !== "" && !RESULTS_NAME_PATTERN.test(resultsName)) {
     throw new Error(
@@ -23478,7 +23497,8 @@ function readInputs(get) {
     resultsName,
     stableMtime: stableMtimeRaw,
     prepull,
-    seccomp: seccompRaw
+    seccomp: seccompRaw,
+    npmEnv: npmEnvRaw
   };
 }
 
@@ -24068,6 +24088,9 @@ function commands(inputs) {
     }
     if (inputs.seccomp === "file") {
       args.push("--seccomp", "file");
+    }
+    if (inputs.npmEnv === "quiet") {
+      args.push("--npm-env", "quiet");
     }
     if (inputs.strict) {
       args.push("--strict");

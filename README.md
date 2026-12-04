@@ -114,6 +114,51 @@ Measurements (from the pit 0.4.1 release notes):
   and `npm ci` changed by -2.9 % to +0.8 %. The run cannot tell this change
   from noise.
 
+### Quiet npm output and no audit request (npm-env)
+
+```yaml
+steps:
+  - uses: pitcrew-ci/action@v0
+    with:
+      undercut: fast
+      npm-env: quiet
+  # A later step: the variables are set from here on.
+  - run: npm ci
+```
+
+- With `npm-env: quiet`, the action runs `pit undercut ... --npm-env quiet`.
+  pit sets `NPM_CONFIG_AUDIT`, `NPM_CONFIG_FUND`,
+  `NPM_CONFIG_UPDATE_NOTIFIER` and `NPM_CONFIG_PROGRESS` to `false`. It
+  writes them to `GITHUB_ENV`, so only the later steps of the job get them.
+  Then `npm ci` and `npm install` send no audit request and print no audit
+  summary, no funding line and no progress bar.
+- The input needs pit 0.4.2 or later and an `undercut` profile. Else the
+  action stops with an input error. The action runs `pit undercut` only when
+  `undercut` is set. pit applies the `fast` profile when it gets no profile,
+  so the action does not run it with no profile. The input works with the
+  `fast` and the `durable` profile, and with each `nosync` mode.
+- A variable that the job sets already keeps its value. pit ignores the
+  letter case of the name, and an empty value counts as not set. This is
+  not an error, also with `strict: true`.
+- An environment variable is stronger than the `.npmrc` file of the project.
+  A project with `audit=true` in `.npmrc` loses that setting. Keep
+  `npm-env: off` for such a project. A direct `npm audit` command still runs.
+- The post step runs `pit undercut --revert`, as before. In the same job,
+  pit 0.4.2 clears each npm variable that it set and that still has the value
+  `false`. It writes an empty value to `GITHUB_ENV`, and npm ignores an empty
+  value. The post step runs after the last step, so no step of your job sees
+  the change. The action needs no other change for the revert. A value that a
+  later job sets stays.
+
+Measurements (from the pit 0.4.2 release notes):
+
+- Bench run 47377255656 on `ubuntu-24.04` (n = 15). The cold `npm ci` took
+  78 % less time for helmet and 28 % less time for nest. The warm `npm ci`
+  took 13.6 % less time for helmet and 6.6 % less time for nest. pnpm and
+  yarn are not measured.
+- Diagnosis run 47391874365: the audit report has the same content. The
+  order of the entries can differ.
+
 ### Collect telemetry and upload results
 
 This workflow collects runner telemetry and uploads the OTLP results file as an artifact.
@@ -164,7 +209,7 @@ Run `pit summary` before `pit export`. The summary command converts the sync rec
 
 | Name | Default | Description |
 | --- | --- | --- |
-| `version` | `0.4.1` | Version of `pit` to install without a leading `v`. |
+| `version` | `0.4.2` | Version of `pit` to install without a leading `v`. |
 | `undercut` | `""` | Undercut profile to apply (`fast`, `durable`, or empty to skip). |
 | `nosync` | `skip` | Mode for nosync during undercut (`skip`, `count`, or `off`). |
 | `tmpfs` | `""` | Multi-line list of `DIR:SIZE` entries for `--tmpfs`. |
@@ -172,6 +217,7 @@ Run `pit summary` before `pit export`. The summary command converts the sync rec
 | `stable-mtime` | `""` | Run `pit undercut stable-mtime --time MODE` in the workspace (`blob`, `fixed`, or empty to skip). Needs pit 0.4.0 or later. |
 | `prepull` | `""` | Multi-line list of container images. The action runs `pit garage prepull` with them. Needs pit 0.4.0 or later. |
 | `seccomp` | `off` | Mode of the no-sync seccomp filter (`off` or `file`). With `file`, the action passes `--seccomp file` to `pit undercut`, and later steps get `PIT_SECCOMP` and `PIT_SECCOMP_PROFILE`. Needs pit 0.4.1 or later, an `undercut` profile and `nosync: skip`. Throwaway CI machines only. |
+| `npm-env` | `off` | Mode of the npm quiet variables (`off` or `quiet`). With `quiet`, the action passes `--npm-env quiet` to `pit undercut`, and later steps get `NPM_CONFIG_AUDIT`, `NPM_CONFIG_FUND`, `NPM_CONFIG_UPDATE_NOTIFIER` and `NPM_CONFIG_PROGRESS` set to `false`. A variable that the job sets already keeps its value. Needs pit 0.4.2 or later and an `undercut` profile. |
 | `telemetry` | `false` | Run `pit telemetry` after `pit undercut`. With `strict: true`, the action also passes `--strict`. |
 | `summary` | `true` | Run `pit summary` during the post step. |
 | `upload-results` | `false` | Upload the results file as an artifact. The default name is `pitcrew-results-<job>-<attempt>-<6 random hex>`. |
@@ -217,7 +263,7 @@ jobs:
       - name: Install pit
         run: |
           apk add --no-cache curl
-          version=0.4.1
+          version=0.4.2
           base="https://github.com/pitcrew-ci/pit/releases/download/v${version}"
           file="pit_${version}_linux_arm64.tar.gz"
           curl -fsSLO "$base/$file"
@@ -248,6 +294,7 @@ does not run on arm64 Alpine.
 - If the main step fails before `pit` installs, the post step exits quietly with no error.
 - On a pull request from a fork, pit uses the `durable` profile in place of `fast`, unless you set `allow-fork: true`.
 - `seccomp: file` makes sync calls return 0 with no work in the containers and programs that use the profile or the filter. Use it only on throwaway CI machines. There is no revert.
+- `npm-env: quiet` replaces the `audit` setting of the `.npmrc` file of the project for the later steps. The post step clears the variables that pit set. Use `off` when the project needs the audit request.
 - `stable-mtime` changes the modification time of the files in the workspace. It changes no file content. There is no revert.
 - This action accepts only a strict version such as `0.1.0` in `version`. It rejects any other text before a download.
 

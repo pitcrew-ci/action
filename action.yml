@@ -4,7 +4,7 @@ inputs:
   version:
     description: Version of pit to install without a leading v.
     required: false
-    default: '0.4.1'
+    default: '0.4.2'
   undercut:
     description: Undercut profile to apply (fast, durable, or empty to skip).
     required: false
@@ -31,6 +31,10 @@ inputs:
     default: ''
   seccomp:
     description: Mode of the no-sync seccomp filter during undercut (off or file). With file, undercut writes a seccomp profile for containers and sets PIT_SECCOMP and PIT_SECCOMP_PROFILE for later steps. Needs pit 0.4.1 or later, an undercut profile and nosync skip. Use it only on throwaway CI machines.
+    required: false
+    default: 'off'
+  npm-env:
+    description: Mode of the npm quiet variables during undercut (off or quiet). With quiet, undercut sets NPM_CONFIG_AUDIT, NPM_CONFIG_FUND, NPM_CONFIG_UPDATE_NOTIFIER and NPM_CONFIG_PROGRESS to false for later steps. A variable that the job sets already keeps its value. Needs pit 0.4.2 or later and an undercut profile.
     required: false
     default: 'off'
   telemetry:

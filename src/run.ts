@@ -36,6 +36,9 @@ export function commands(inputs: Inputs): string[][] {
     if (inputs.seccomp === "file") {
       args.push("--seccomp", "file");
     }
+    if (inputs.npmEnv === "quiet") {
+      args.push("--npm-env", "quiet");
+    }
     if (inputs.strict) {
       args.push("--strict");
     }
