@@ -151,9 +151,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           JOB_NAME: e2e (${{ matrix.os }})
         run: |
-          gh api --paginate \
-            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name == env.JOB_NAME) | .steps[] | select(.name | startswith("Post Run")) | .conclusion' > post.txt
+          # The jobs API can return a job with an empty step list for some
+          # minutes. Try again before the check fails.
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            gh api --paginate \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == env.JOB_NAME) | .steps[] | select(.name | startswith("Post Run")) | .conclusion' > post.txt || true
+            [ -s post.txt ] && break
+            echo "attempt $i: no step data yet"
+            sleep 30
+          done
           cat post.txt
           grep -qx success post.txt
 
