@@ -58,36 +58,30 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The pull must start from an empty image cache, so it is still running
-      # when the step of the action ends.
+      # when the prepull step ends.
       - name: Remove the test image
         if: runner.os == 'Linux'
         run: docker rmi -f opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240 || true
 
-      # Linux supports every undercut action, so strict mode must pass there.
-      # macOS and Windows skip libnosync, tmpfs and hygiene. Strict mode
-      # fails on a skipped action, so these runners use the default mode and
-      # must not fail the job.
-      - name: Run PitCrew action
-        id: pit
+      # The prepull runs in its own action call with no telemetry. The check
+      # step then starts within about 1 s after the pull starts. In the call
+      # below, telemetry takes 46 to 66 s, and the pull ends before the step
+      # ends (CI run 47436755518). The first image is a multi-arch image of
+      # some 1,000 MB on x64 and 780 MB on arm64 (compressed), so the pull
+      # lasts some 15 s. The second image does not exist.
+      - name: Start the prepull
+        if: runner.os == 'Linux'
         uses: ./
         with:
           version: ${{ vars.PIT_E2E_VERSION || '0.4.1' }}
-          undercut: fast
-          telemetry: 'true'
-          upload-results: 'true'
-          # A fork pull request must keep the fast profile, so the assertions hold.
-          allow-fork: 'true'
-          results-name: ${{ env.RESULTS_NAME }}
-          strict: ${{ runner.os == 'Linux' && 'true' || 'false' }}
-          stable-mtime: blob
-          # Docker is on the Linux runners only. The first image is a multi-arch
-          # image of some 1,000 MB on x64 and 780 MB on arm64 (compressed).
-          # Its pull must last longer than the commands that run after the pull
-          # starts in the action step (telemetry takes about 60 s). The second
-          # image does not exist.
-          prepull: ${{ runner.os == 'Linux' && fromJSON('"opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240\nregistry.invalid/pit/none:1"') || '' }}
+          telemetry: 'false'
+          summary: 'false'
+          strict: 'true'
+          prepull: |
+            opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240
+            registry.invalid/pit/none:1
 
-      # This step follows the action step directly. It proves that the pull
+      # This step follows the prepull step directly. It proves that the pull
       # worker outlives the step that started it.
       - name: Check the pull worker is alive
         if: runner.os == 'Linux'
@@ -110,6 +104,48 @@ jobs:
           test ! -e "${pidfile%.pid}.done"
           echo "the pull worker (pid $pid) is alive after the step of the action"
 
+      # The worker must also finish the pull after the step that started it.
+      - name: Wait for the pull worker
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="${PIT_DIR:-$RUNNER_TEMP/pitcrew}/prepull"
+          pidfile=$(find "$dir" -name '*.pid' | head -n 1)
+          done_file="${pidfile%.pid}.done"
+          for i in $(seq 1 300); do
+            [ -e "$done_file" ] && break
+            sleep 1
+          done
+          date -u +%FT%T.%NZ
+          ls -la --time-style=full-iso "$dir"
+          test -e "$done_file"
+          status="${pidfile%.pid}.status"
+          cat "$status"
+          # Each status line is INDEX, a tab, ok or fail, a tab, and the text.
+          grep -q "^0"$'\t'"ok"$'\t' "$status"
+          grep -q "^1"$'\t'"fail"$'\t' "$status"
+          docker image inspect opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240 > /dev/null
+          echo "the pull worker finished the pull after the step of the action"
+
+      # Linux supports every undercut action, so strict mode must pass there.
+      # macOS and Windows skip libnosync, tmpfs and hygiene. Strict mode
+      # fails on a skipped action, so these runners use the default mode and
+      # must not fail the job.
+      - name: Run PitCrew action
+        id: pit
+        uses: ./
+        with:
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.1' }}
+          undercut: fast
+          telemetry: 'true'
+          upload-results: 'true'
+          # A fork pull request must keep the fast profile, so the assertions hold.
+          allow-fork: 'true'
+          results-name: ${{ env.RESULTS_NAME }}
+          strict: ${{ runner.os == 'Linux' && 'true' || 'false' }}
+          stable-mtime: blob
+
       - name: Verify pit binary
         shell: bash
         env:
@@ -127,7 +163,7 @@ jobs:
           id=$(git ls-files -s action.yml | awk '{print $2}')
           test "$(stat -c %Y action.yml)" = "$((946684800 + 16#${id:0:7}))"
           test -z "$(git status --porcelain)"
-          # The pull started in the step of the action. This step reads its result.
+          # The pull started in the prepull step. This step reads its result.
           pit garage prepull --wait 2>&1 | tee wait.log
           grep -qF 'pit garage: opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240 applied: ' wait.log
           grep -q 'pit garage: registry.invalid/pit/none:1 failed: ' wait.log
