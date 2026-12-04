@@ -45,18 +45,21 @@ steps:
 ```
 
 - `stable-mtime` sets a stable modification time on each file in the
-  workspace. `go test` then uses its cache after a new checkout. Put the
-  action after `actions/checkout` and before any step that changes tracked
-  files, for example code generation. The mode `blob` reads the times from
-  the git index. The step `actions/setup-go` changes no tracked file, so it
-  can stay between the checkout and the action. When the workspace is empty, pit prints a
-  skip line. The mode `blob` makes the time from the git blob id of each
-  file. The mode `fixed` gives each file the same time, and `go test` can
-  report an old result when a test data file changes and keeps its size.
+  workspace. `go test` then uses its cache after a new checkout. The gain
+  needs a `GOCACHE` that persists between jobs, for example the cache of
+  `actions/setup-go` or `actions/cache`.
+- Put the action after `actions/checkout` and before any step that changes
+  tracked files, for example code generation. The step `actions/setup-go`
+  changes no tracked file, so it can stay between the two.
+- The mode `blob` makes the time from the git blob id of each file. When the
+  workspace is empty, pit prints a skip line.
+- The mode `fixed` gives each file the same time. `go test` can then report an
+  old result when a test data file changes and keeps its size.
 - `prepull` starts the pull of each image in the background. The job goes
   on. A later `docker compose up` or `docker run` waits for the same layers.
-  A failed pull does not fail the job, also with `strict: true`. To see the
-  result of each image, run `pit garage prepull --wait` in a later step.
+  A failed pull does not fail the job, also with `strict: true`. If pit finds
+  no `docker` program, `strict: true` fails the job. To see the result of each
+  image, run `pit garage prepull --wait` in a later step.
 - A `services:` entry gets no gain from `prepull`. The runner pulls those
   images before the first step.
 - The two inputs need pit 0.4.0 or later. With an older `version`, the
