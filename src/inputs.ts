@@ -4,6 +4,7 @@ import { PIT_VERSION } from "./version.js";
 
 export type UndercutProfile = "" | "fast" | "durable";
 export type NosyncMode = "skip" | "count" | "off";
+export type StableMtimeMode = "" | "fixed" | "blob";
 
 export interface Inputs {
   version: string;
@@ -17,6 +18,8 @@ export interface Inputs {
   allowFork: boolean;
   strict: boolean;
   resultsName: string;
+  stableMtime: StableMtimeMode;
+  prepull: string[];
 }
 
 const VALID_UNDERCUT = new Set<string>(["", "fast", "durable"]);
@@ -37,6 +40,7 @@ export function validateVersion(raw: string): string {
   return version;
 }
 
+const VALID_STABLE_MTIME = new Set<string>(["", "fixed", "blob"]);
 const VALID_NOSYNC = new Set<string>(["skip", "count", "off"]);
 
 /**
@@ -84,6 +88,27 @@ export function readInputs(get: (name: string) => string): Inputs {
     .map((line) => line.trim())
     .filter((line) => line.length > 0);
 
+  const stableMtimeRaw = get("stable-mtime").trim();
+  if (!VALID_STABLE_MTIME.has(stableMtimeRaw)) {
+    throw new Error(
+      `Invalid stable-mtime mode: "${stableMtimeRaw}". Use "fixed", "blob", or an empty string.`
+    );
+  }
+
+  const prepull = get("prepull")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+  if (stableMtimeRaw !== "" || prepull.length > 0) {
+    const [major, minor] = version.split(".").map(Number);
+    if (major === 0 && minor < 4) {
+      throw new Error(
+        `The inputs stable-mtime and prepull need pit 0.4.0 or later. The version is ${version}.`
+      );
+    }
+  }
+
   const resultsName = get("results-name").trim();
   if (resultsName !== "" && !RESULTS_NAME_PATTERN.test(resultsName)) {
     throw new Error(
@@ -103,5 +128,7 @@ export function readInputs(get: (name: string) => string): Inputs {
     allowFork: parseBoolean("allow-fork", get("allow-fork"), false),
     strict: parseBoolean("strict", get("strict"), false),
     resultsName,
+    stableMtime: stableMtimeRaw as StableMtimeMode,
+    prepull,
   };
 }

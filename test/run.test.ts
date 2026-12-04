@@ -41,11 +41,29 @@ function baseInputs(overrides: Partial<Inputs> = {}): Inputs {
     resultsName: "",
     allowFork: false,
     strict: false,
+    stableMtime: "",
+    prepull: [],
     ...overrides,
   };
 }
 
 describe("commands", () => {
+  it("puts prepull first and stable-mtime after undercut", () => {
+    expect(commands(baseInputs({ undercut: "fast", stableMtime: "blob", prepull: ["postgres:17", "redis:8"], telemetry: true, strict: true }))).toEqual([
+      ["garage", "prepull", "--", "postgres:17", "redis:8"],
+      ["undercut", "--profile", "fast", "--nosync", "skip", "--strict"],
+      ["undercut", "stable-mtime", "--time", "blob", "--strict"],
+      ["telemetry", "--strict"],
+    ]);
+  });
+
+  it("runs stable-mtime and prepull without the undercut input", () => {
+    expect(commands(baseInputs({ stableMtime: "fixed", prepull: ["redis:8"] }))).toEqual([
+      ["garage", "prepull", "--", "redis:8"],
+      ["undercut", "stable-mtime", "--time", "fixed"],
+    ]);
+  });
+
   it("install only returns an empty command list", () => {
     expect(commands(baseInputs())).toEqual([]);
   });

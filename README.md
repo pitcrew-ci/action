@@ -28,6 +28,37 @@ steps:
       hygiene: true
 ```
 
+### Use the Go test cache and pull service images early
+
+```yaml
+steps:
+  - uses: actions/checkout@v6
+  - uses: actions/setup-go@v6
+  - uses: pitcrew-ci/action@v0
+    with:
+      stable-mtime: blob
+      prepull: |
+        postgres:17
+        redis:8
+  - run: go test ./...
+  - run: docker compose up -d --wait
+```
+
+- `stable-mtime` sets a stable modification time on each file in the
+  workspace. `go test` then uses its cache after a new checkout. Put the
+  action after `actions/checkout`. When the workspace is empty, pit prints a
+  skip line. The mode `blob` makes the time from the git blob id of each
+  file. The mode `fixed` gives each file the same time, and `go test` can
+  report an old result when a test data file changes and keeps its size.
+- `prepull` starts the pull of each image in the background. The job goes
+  on. A later `docker compose up` or `docker run` waits for the same layers.
+  A failed pull does not fail the job, also with `strict: true`. To see the
+  result of each image, run `pit garage prepull --wait` in a later step.
+- A `services:` entry gets no gain from `prepull`. The runner pulls those
+  images before the first step.
+- The two inputs need pit 0.4.0 or later. With an older `version`, the
+  action stops with an input error.
+
 ### Collect telemetry and upload results
 
 This workflow collects runner telemetry and uploads the OTLP results file as an artifact.
@@ -83,6 +114,8 @@ Run `pit summary` before `pit export`. The summary command converts the sync rec
 | `nosync` | `skip` | Mode for nosync during undercut (`skip`, `count`, or `off`). |
 | `tmpfs` | `""` | Multi-line list of `DIR:SIZE` entries for `--tmpfs`. |
 | `hygiene` | `false` | Pass `--hygiene` to `pit undercut`. |
+| `stable-mtime` | `""` | Run `pit undercut stable-mtime --time MODE` in the workspace (`blob`, `fixed`, or empty to skip). Needs pit 0.4.0 or later. |
+| `prepull` | `""` | Multi-line list of container images. The action runs `pit garage prepull` with them. Needs pit 0.4.0 or later. |
 | `telemetry` | `false` | Run `pit telemetry` after `pit undercut`. With `strict: true`, the action also passes `--strict`. |
 | `summary` | `true` | Run `pit summary` during the post step. |
 | `upload-results` | `false` | Upload the results file as an artifact. The default name is `pitcrew-results-<job>-<attempt>-<6 random hex>`. |
@@ -157,6 +190,7 @@ does not run on arm64 Alpine.
 - On an unsupported platform or architecture, this action writes a warning annotation and lets the job continue.
 - If the main step fails before `pit` installs, the post step exits quietly with no error.
 - On a pull request from a fork, pit uses the `durable` profile in place of `fast`, unless you set `allow-fork: true`.
+- `stable-mtime` changes the modification time of the files in the workspace. It changes no file content. There is no revert.
 - This action accepts only a strict version such as `0.1.0` in `version`. It rejects any other text before a download.
 
 ## Release

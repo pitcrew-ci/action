@@ -23377,6 +23377,7 @@ function validateVersion(raw) {
   }
   return version;
 }
+var VALID_STABLE_MTIME = /* @__PURE__ */ new Set(["", "fixed", "blob"]);
 var VALID_NOSYNC = /* @__PURE__ */ new Set(["skip", "count", "off"]);
 function parseBoolean(name, raw, fallback) {
   const value = raw.trim().toLowerCase();
@@ -23409,6 +23410,21 @@ function readInputs(get) {
     );
   }
   const tmpfs = get("tmpfs").split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0);
+  const stableMtimeRaw = get("stable-mtime").trim();
+  if (!VALID_STABLE_MTIME.has(stableMtimeRaw)) {
+    throw new Error(
+      `Invalid stable-mtime mode: "${stableMtimeRaw}". Use "fixed", "blob", or an empty string.`
+    );
+  }
+  const prepull = get("prepull").split(/\r?\n/).map((line) => line.trim()).filter((line) => line.length > 0);
+  if (stableMtimeRaw !== "" || prepull.length > 0) {
+    const [major, minor] = version.split(".").map(Number);
+    if (major === 0 && minor < 4) {
+      throw new Error(
+        `The inputs stable-mtime and prepull need pit 0.4.0 or later. The version is ${version}.`
+      );
+    }
+  }
   const resultsName = get("results-name").trim();
   if (resultsName !== "" && !RESULTS_NAME_PATTERN.test(resultsName)) {
     throw new Error(
@@ -23426,7 +23442,9 @@ function readInputs(get) {
     uploadResults: parseBoolean("upload-results", get("upload-results"), false),
     allowFork: parseBoolean("allow-fork", get("allow-fork"), false),
     strict: parseBoolean("strict", get("strict"), false),
-    resultsName
+    resultsName,
+    stableMtime: stableMtimeRaw,
+    prepull
   };
 }
 
@@ -23993,6 +24011,9 @@ async function install(versionInput, opts) {
 // src/run.ts
 function commands(inputs) {
   const list = [];
+  if (inputs.prepull.length > 0) {
+    list.push(["garage", "prepull", "--", ...inputs.prepull]);
+  }
   if (inputs.undercut !== "") {
     const args = [
       "undercut",
@@ -24010,6 +24031,13 @@ function commands(inputs) {
     if (inputs.allowFork) {
       args.push("--allow-fork");
     }
+    if (inputs.strict) {
+      args.push("--strict");
+    }
+    list.push(args);
+  }
+  if (inputs.stableMtime !== "") {
+    const args = ["undercut", "stable-mtime", "--time", inputs.stableMtime];
     if (inputs.strict) {
       args.push("--strict");
     }

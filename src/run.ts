@@ -10,6 +10,11 @@ import type { Inputs } from "./inputs.js";
 export function commands(inputs: Inputs): string[][] {
   const list: string[][] = [];
 
+  // The pull starts first, so it runs during the other commands.
+  if (inputs.prepull.length > 0) {
+    list.push(["garage", "prepull", "--", ...inputs.prepull]);
+  }
+
   if (inputs.undercut !== "") {
     const args: string[] = [
       "undercut",
@@ -27,6 +32,14 @@ export function commands(inputs: Inputs): string[][] {
     if (inputs.allowFork) {
       args.push("--allow-fork");
     }
+    if (inputs.strict) {
+      args.push("--strict");
+    }
+    list.push(args);
+  }
+
+  if (inputs.stableMtime !== "") {
+    const args = ["undercut", "stable-mtime", "--time", inputs.stableMtime];
     if (inputs.strict) {
       args.push("--strict");
     }

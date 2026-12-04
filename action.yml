@@ -21,6 +21,14 @@ inputs:
     description: Stop background services of the runner image during undercut.
     required: false
     default: 'false'
+  stable-mtime:
+    description: Set stable file times in the workspace for the Go test cache (blob, fixed, or empty to skip). Put the action after actions/checkout.
+    required: false
+    default: ''
+  prepull:
+    description: Multi-line list of container images to pull in the background.
+    required: false
+    default: ''
   telemetry:
     description: Collect runner telemetry after undercut.
     required: false
