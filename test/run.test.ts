@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Inputs } from "../src/inputs.js";
 
 const { mockCore, mockExec, mockInstall } = vi.hoisted(() => ({
@@ -26,7 +28,7 @@ vi.mock("../src/install.js", () => ({
 }));
 
 import { run } from "../src/main.js";
-import { commands } from "../src/run.js";
+import { commands, envFileValue } from "../src/run.js";
 
 function baseInputs(overrides: Partial<Inputs> = {}): Inputs {
   return {
@@ -43,6 +45,7 @@ function baseInputs(overrides: Partial<Inputs> = {}): Inputs {
     strict: false,
     stableMtime: "",
     prepull: [],
+    seccomp: "off",
     ...overrides,
   };
 }
@@ -67,6 +70,20 @@ describe("commands", () => {
   it("gives prepull no strict flag", () => {
     expect(commands(baseInputs({ prepull: ["redis:8"], strict: true }))).toEqual([
       ["garage", "prepull", "--", "redis:8"],
+    ]);
+  });
+
+  it("adds --seccomp file to the undercut command only", () => {
+    expect(commands(baseInputs({ undercut: "fast", seccomp: "file", stableMtime: "blob", telemetry: true, allowFork: true, strict: true }))).toEqual([
+      ["undercut", "--profile", "fast", "--nosync", "skip", "--allow-fork", "--seccomp", "file", "--strict"],
+      ["undercut", "stable-mtime", "--time", "blob", "--strict"],
+      ["telemetry", "--strict"],
+    ]);
+  });
+
+  it("gives no --seccomp argument when seccomp is off", () => {
+    expect(commands(baseInputs({ undercut: "fast" }))).toEqual([
+      ["undercut", "--profile", "fast", "--nosync", "skip"],
     ]);
   });
 
@@ -294,5 +311,79 @@ describe("main run", () => {
     expect(mockCore.setFailed).not.toHaveBeenCalled();
     expect(mockCore.saveState).not.toHaveBeenCalled();
     expect(mockExec.exec).not.toHaveBeenCalled();
+  });
+});
+
+describe("seccomp-profile output", () => {
+  let envDir: string;
+  let prevEnv: string | undefined;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockInstall.mockResolvedValue("/opt/pit-dir");
+    envDir = fs.mkdtempSync(path.join(os.tmpdir(), "pit-env-"));
+    prevEnv = process.env.GITHUB_ENV;
+    process.env.GITHUB_ENV = path.join(envDir, "env");
+  });
+
+  afterEach(() => {
+    if (prevEnv === undefined) {
+      delete process.env.GITHUB_ENV;
+    } else {
+      process.env.GITHUB_ENV = prevEnv;
+    }
+    fs.rmSync(envDir, { recursive: true, force: true });
+  });
+
+  it("reads the last value of a variable from the env file", () => {
+    const file = path.join(envDir, "env");
+    fs.writeFileSync(file, "PIT_SECCOMP=\nPIT_SECCOMP_PROFILE=\nPIT_SECCOMP=skip\nPIT_SECCOMP_PROFILE=/r/seccomp-nosync.json\n");
+    expect(envFileValue(file, "PIT_SECCOMP_PROFILE")).toBe("/r/seccomp-nosync.json");
+    expect(envFileValue(file, "PIT_SECCOMP")).toBe("skip");
+    expect(envFileValue(file, "PIT_OTHER")).toBe("");
+    expect(envFileValue(path.join(envDir, "none"), "PIT_SECCOMP")).toBe("");
+    expect(envFileValue(undefined, "PIT_SECCOMP")).toBe("");
+  });
+
+  it("sets the profile path that pit wrote to GITHUB_ENV", async () => {
+    const values: Record<string, string> = { version: "0.4.1", undercut: "fast", seccomp: "file" };
+    mockCore.getInput.mockImplementation((name) => values[name] ?? "");
+    mockExec.exec.mockImplementation(async () => {
+      fs.appendFileSync(process.env.GITHUB_ENV as string, "PIT_SECCOMP=skip\nPIT_SECCOMP_PROFILE=/r/seccomp-nosync.json\n");
+      return 0;
+    });
+
+    await run();
+
+    expect(mockExec.exec).toHaveBeenCalledWith(
+      expect.any(String),
+      ["undercut", "--profile", "fast", "--nosync", "skip", "--seccomp", "file"],
+      expect.anything()
+    );
+    expect(mockCore.setOutput).toHaveBeenCalledWith("seccomp-profile", "/r/seccomp-nosync.json");
+  });
+
+  it("sets an empty profile path when pit did not apply the profile", async () => {
+    const values: Record<string, string> = { version: "0.4.1", undercut: "fast", seccomp: "file" };
+    mockCore.getInput.mockImplementation((name) => values[name] ?? "");
+    mockExec.exec.mockImplementation(async () => {
+      fs.appendFileSync(process.env.GITHUB_ENV as string, "PIT_SECCOMP=skip\nPIT_SECCOMP_PROFILE=\n");
+      return 0;
+    });
+
+    await run();
+
+    expect(mockCore.setOutput).toHaveBeenCalledWith("seccomp-profile", "");
+  });
+
+  it("sets an empty profile path when seccomp is off", async () => {
+    fs.writeFileSync(process.env.GITHUB_ENV as string, "PIT_SECCOMP_PROFILE=/old/seccomp-nosync.json\n");
+    const values: Record<string, string> = { undercut: "fast" };
+    mockCore.getInput.mockImplementation((name) => values[name] ?? "");
+    mockExec.exec.mockResolvedValue(0);
+
+    await run();
+
+    expect(mockCore.setOutput).toHaveBeenCalledWith("seccomp-profile", "");
   });
 });

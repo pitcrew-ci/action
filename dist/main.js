@@ -23362,7 +23362,7 @@ function reportUnexpected(err, strict) {
 }
 
 // src/version.ts
-var PIT_VERSION = "0.4.0";
+var PIT_VERSION = "0.4.1";
 
 // src/inputs.ts
 var VALID_UNDERCUT = /* @__PURE__ */ new Set(["", "fast", "durable"]);
@@ -23379,6 +23379,16 @@ function validateVersion(raw) {
 }
 var VALID_STABLE_MTIME = /* @__PURE__ */ new Set(["", "fixed", "blob"]);
 var VALID_NOSYNC = /* @__PURE__ */ new Set(["skip", "count", "off"]);
+var VALID_SECCOMP = /* @__PURE__ */ new Set(["off", "file"]);
+function versionAtLeast(version, minimum) {
+  const parts = version.split("-")[0].split(".").map(Number);
+  for (let i = 0; i < 3; i++) {
+    if (parts[i] !== minimum[i]) {
+      return parts[i] > minimum[i];
+    }
+  }
+  return true;
+}
 function parseBoolean(name, raw, fallback) {
   const value = raw.trim().toLowerCase();
   if (value === "") {
@@ -23425,6 +23435,29 @@ function readInputs(get) {
       );
     }
   }
+  const seccompRaw = get("seccomp").trim() || "off";
+  if (!VALID_SECCOMP.has(seccompRaw)) {
+    throw new Error(
+      `Invalid seccomp mode: "${seccompRaw}". Use "off" or "file".`
+    );
+  }
+  if (seccompRaw === "file") {
+    if (!versionAtLeast(version, [0, 4, 1])) {
+      throw new Error(
+        `The input seccomp needs pit 0.4.1 or later. The version is ${version}.`
+      );
+    }
+    if (undercutRaw === "") {
+      throw new Error(
+        `The input seccomp "file" needs an undercut profile. Set undercut to "fast" or "durable".`
+      );
+    }
+    if (nosyncRaw !== "skip") {
+      throw new Error(
+        `The input seccomp "file" needs nosync "skip". The nosync mode is "${nosyncRaw}".`
+      );
+    }
+  }
   const resultsName = get("results-name").trim();
   if (resultsName !== "" && !RESULTS_NAME_PATTERN.test(resultsName)) {
     throw new Error(
@@ -23444,7 +23477,8 @@ function readInputs(get) {
     strict: parseBoolean("strict", get("strict"), false),
     resultsName,
     stableMtime: stableMtimeRaw,
-    prepull
+    prepull,
+    seccomp: seccompRaw
   };
 }
 
@@ -24009,6 +24043,7 @@ async function install(versionInput, opts) {
 }
 
 // src/run.ts
+import * as fs5 from "node:fs";
 function commands(inputs) {
   const list = [];
   if (inputs.prepull.length > 0) {
@@ -24030,6 +24065,9 @@ function commands(inputs) {
     }
     if (inputs.allowFork) {
       args.push("--allow-fork");
+    }
+    if (inputs.seccomp === "file") {
+      args.push("--seccomp", "file");
     }
     if (inputs.strict) {
       args.push("--strict");
@@ -24072,6 +24110,18 @@ async function runCommands(pitPath, commandList, pitDir, strict) {
       warning(message);
     }
   }
+}
+function envFileValue(file, name) {
+  if (!file || !fs5.existsSync(file)) {
+    return "";
+  }
+  let value = "";
+  for (const line of fs5.readFileSync(file, "utf8").split(/\r?\n/)) {
+    if (line.startsWith(`${name}=`)) {
+      value = line.slice(name.length + 1);
+    }
+  }
+  return value;
 }
 
 // src/main.ts
@@ -24119,6 +24169,8 @@ async function run(opts) {
   saveState("results-name", inputs.resultsName);
   saveState("undercut", String(inputs.undercut !== ""));
   await runCommands(pitPath, commands(inputs), pitDir, inputs.strict);
+  const profile = inputs.seccomp === "file" ? envFileValue(process.env.GITHUB_ENV, "PIT_SECCOMP_PROFILE") : "";
+  setOutput("seccomp-profile", profile);
 }
 if (!process.env.VITEST) {
   run().catch((err) => reportUnexpected(err, getInput("strict").trim().toLowerCase() === "true"));

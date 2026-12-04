@@ -65,6 +65,55 @@ steps:
 - The two inputs need pit 0.4.0 or later. With an older `version`, the
   action stops with an input error.
 
+### Skip sync calls in containers and test programs (seccomp)
+
+Use this only on throwaway CI machines.
+
+```yaml
+steps:
+  - uses: pitcrew-ci/action@v0
+    with:
+      undercut: fast
+      seccomp: file
+  # A later step: the variables are set from here on.
+  - run: docker run --rm --security-opt "seccomp=$PIT_SECCOMP_PROFILE" postgres:17
+  - run: go test -exec "pit undercut exec --seccomp --" ./...
+```
+
+- With `seccomp: file`, the action runs `pit undercut ... --seccomp file`.
+  pit writes a Docker seccomp profile. In the profile, `fsync`, `fdatasync`,
+  `syncfs`, `sync`, `sync_file_range` and `msync` return 0 with no work.
+- pit writes `PIT_SECCOMP` and `PIT_SECCOMP_PROFILE` to `GITHUB_ENV`. Only
+  the later steps of the job get the two variables. The output
+  `seccomp-profile` holds the same path. It is empty when pit did not write
+  the profile, for example when Docker does not answer.
+- The action does not run `pit undercut exec --seccomp`. Run it in a later
+  step around the test command only. It needs `PIT_SECCOMP=skip` from the
+  action step.
+- Only a container that a later step starts gets the profile. A `services:`
+  container or a `container:` job starts before the first step, so it cannot
+  use the profile.
+- Without root, `pit undercut exec --seccomp` uses the mode `no_new_privs`.
+  In this mode, `sudo` and other set-user-ID programs fail in the command
+  tree. Run `sudo -E pit undercut exec --seccomp -- COMMAND` to keep `sudo`.
+- Data that a sync call must write to the disk is not safe on a crash. Use
+  the input only on throwaway CI machines.
+- The input needs pit 0.4.1 or later, an `undercut` profile and `nosync: skip`.
+  Else the action stops with an input error.
+
+Measurements (from the pit 0.4.1 release notes):
+
+- Containers on `ubuntu-24.04` and `ubuntu-24.04-arm` with Docker 28.0.4,
+  bench runs 47286913485, 47293266165 and 47308322077: postgres with
+  pgbench gave +37 % tps on x64 and +84 % on arm. sqlite3 on musl took 81 %
+  less time on x64 and 90 % less on arm.
+- `pit undercut exec --seccomp`, bench run 47412630087 (n = 15). The run
+  measured a Go prototype of the same filter, not pit. `go test` with 2,000
+  `fsync` calls took 122 ms in place of 425 ms on `ubuntu-24.04` (-71 %),
+  and 151 ms in place of 1081 ms on `ubuntu-24.04-arm` (-86 %). `go build`
+  and `npm ci` changed by -2.9 % to +0.8 %. The run cannot tell this change
+  from noise.
+
 ### Collect telemetry and upload results
 
 This workflow collects runner telemetry and uploads the OTLP results file as an artifact.
@@ -115,13 +164,14 @@ Run `pit summary` before `pit export`. The summary command converts the sync rec
 
 | Name | Default | Description |
 | --- | --- | --- |
-| `version` | `0.4.0` | Version of `pit` to install without a leading `v`. |
+| `version` | `0.4.1` | Version of `pit` to install without a leading `v`. |
 | `undercut` | `""` | Undercut profile to apply (`fast`, `durable`, or empty to skip). |
 | `nosync` | `skip` | Mode for nosync during undercut (`skip`, `count`, or `off`). |
 | `tmpfs` | `""` | Multi-line list of `DIR:SIZE` entries for `--tmpfs`. |
 | `hygiene` | `false` | Pass `--hygiene` to `pit undercut`. |
 | `stable-mtime` | `""` | Run `pit undercut stable-mtime --time MODE` in the workspace (`blob`, `fixed`, or empty to skip). Needs pit 0.4.0 or later. |
 | `prepull` | `""` | Multi-line list of container images. The action runs `pit garage prepull` with them. Needs pit 0.4.0 or later. |
+| `seccomp` | `off` | Mode of the no-sync seccomp filter (`off` or `file`). With `file`, the action passes `--seccomp file` to `pit undercut`, and later steps get `PIT_SECCOMP` and `PIT_SECCOMP_PROFILE`. Needs pit 0.4.1 or later, an `undercut` profile and `nosync: skip`. Throwaway CI machines only. |
 | `telemetry` | `false` | Run `pit telemetry` after `pit undercut`. With `strict: true`, the action also passes `--strict`. |
 | `summary` | `true` | Run `pit summary` during the post step. |
 | `upload-results` | `false` | Upload the results file as an artifact. The default name is `pitcrew-results-<job>-<attempt>-<6 random hex>`. |
@@ -135,6 +185,7 @@ Run `pit summary` before `pit export`. The summary command converts the sync rec
 | --- | --- |
 | `pit-path` | Full path to the installed `pit` binary. |
 | `results-file` | Path to the `results.otlp.jsonl` file inside `PIT_DIR`. |
+| `seccomp-profile` | Path to the seccomp profile file for `docker run --security-opt seccomp=PATH`. Empty when `seccomp` is `off` or when pit did not write the profile. |
 | `results-artifact` | Name of the uploaded results artifact. The post step sets it. |
 
 The post step runs at the end of the job. Later steps of the same job cannot read its outputs. The post step writes the artifact name to the job log. Set `results-name` when you need a stable name, for example to download the artifact in a later job.
@@ -166,7 +217,7 @@ jobs:
       - name: Install pit
         run: |
           apk add --no-cache curl
-          version=0.4.0
+          version=0.4.1
           base="https://github.com/pitcrew-ci/pit/releases/download/v${version}"
           file="pit_${version}_linux_arm64.tar.gz"
           curl -fsSLO "$base/$file"
@@ -196,6 +247,7 @@ does not run on arm64 Alpine.
 - On an unsupported platform or architecture, this action writes a warning annotation and lets the job continue.
 - If the main step fails before `pit` installs, the post step exits quietly with no error.
 - On a pull request from a fork, pit uses the `durable` profile in place of `fast`, unless you set `allow-fork: true`.
+- `seccomp: file` makes sync calls return 0 with no work in the containers and programs that use the profile or the filter. Use it only on throwaway CI machines. There is no revert.
 - `stable-mtime` changes the modification time of the files in the workspace. It changes no file content. There is no revert.
 - This action accepts only a strict version such as `0.1.0` in `version`. It rejects any other text before a download.
 

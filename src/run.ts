@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import * as fs from "node:fs";
 import * as core from "@actions/core";
 import * as exec from "@actions/exec";
 import type { Inputs } from "./inputs.js";
@@ -31,6 +32,9 @@ export function commands(inputs: Inputs): string[][] {
     }
     if (inputs.allowFork) {
       args.push("--allow-fork");
+    }
+    if (inputs.seccomp === "file") {
+      args.push("--seccomp", "file");
     }
     if (inputs.strict) {
       args.push("--strict");
@@ -90,4 +94,21 @@ export async function runCommands(
       core.warning(message);
     }
   }
+}
+
+/**
+ * Return the last value of a variable in a GITHUB_ENV file, or "" when the
+ * file or the variable is not there. pit writes NAME=VALUE lines.
+ */
+export function envFileValue(file: string | undefined, name: string): string {
+  if (!file || !fs.existsSync(file)) {
+    return "";
+  }
+  let value = "";
+  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+    if (line.startsWith(`${name}=`)) {
+      value = line.slice(name.length + 1);
+    }
+  }
+  return value;
 }

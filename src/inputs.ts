@@ -5,6 +5,7 @@ import { PIT_VERSION } from "./version.js";
 export type UndercutProfile = "" | "fast" | "durable";
 export type NosyncMode = "skip" | "count" | "off";
 export type StableMtimeMode = "" | "fixed" | "blob";
+export type SeccompMode = "off" | "file";
 
 export interface Inputs {
   version: string;
@@ -20,6 +21,7 @@ export interface Inputs {
   resultsName: string;
   stableMtime: StableMtimeMode;
   prepull: string[];
+  seccomp: SeccompMode;
 }
 
 const VALID_UNDERCUT = new Set<string>(["", "fast", "durable"]);
@@ -42,6 +44,21 @@ export function validateVersion(raw: string): string {
 
 const VALID_STABLE_MTIME = new Set<string>(["", "fixed", "blob"]);
 const VALID_NOSYNC = new Set<string>(["skip", "count", "off"]);
+const VALID_SECCOMP = new Set<string>(["off", "file"]);
+
+/**
+ * Return true when the version is the same as or later than the minimum.
+ * The pre-release part is ignored, so 0.4.1-rc.1 counts as 0.4.1.
+ */
+export function versionAtLeast(version: string, minimum: [number, number, number]): boolean {
+  const parts = version.split("-")[0].split(".").map(Number);
+  for (let i = 0; i < 3; i++) {
+    if (parts[i] !== minimum[i]) {
+      return parts[i] > minimum[i];
+    }
+  }
+  return true;
+}
 
 /**
  * Parse a boolean input string with a fallback default.
@@ -109,6 +126,30 @@ export function readInputs(get: (name: string) => string): Inputs {
     }
   }
 
+  const seccompRaw = get("seccomp").trim() || "off";
+  if (!VALID_SECCOMP.has(seccompRaw)) {
+    throw new Error(
+      `Invalid seccomp mode: "${seccompRaw}". Use "off" or "file".`
+    );
+  }
+  if (seccompRaw === "file") {
+    if (!versionAtLeast(version, [0, 4, 1])) {
+      throw new Error(
+        `The input seccomp needs pit 0.4.1 or later. The version is ${version}.`
+      );
+    }
+    if (undercutRaw === "") {
+      throw new Error(
+        `The input seccomp "file" needs an undercut profile. Set undercut to "fast" or "durable".`
+      );
+    }
+    if (nosyncRaw !== "skip") {
+      throw new Error(
+        `The input seccomp "file" needs nosync "skip". The nosync mode is "${nosyncRaw}".`
+      );
+    }
+  }
+
   const resultsName = get("results-name").trim();
   if (resultsName !== "" && !RESULTS_NAME_PATTERN.test(resultsName)) {
     throw new Error(
@@ -130,5 +171,6 @@ export function readInputs(get: (name: string) => string): Inputs {
     resultsName,
     stableMtime: stableMtimeRaw as StableMtimeMode,
     prepull,
+    seccomp: seccompRaw as SeccompMode,
   };
 }

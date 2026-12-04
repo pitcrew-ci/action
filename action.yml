@@ -4,7 +4,7 @@ inputs:
   version:
     description: Version of pit to install without a leading v.
     required: false
-    default: '0.4.0'
+    default: '0.4.1'
   undercut:
     description: Undercut profile to apply (fast, durable, or empty to skip).
     required: false
@@ -29,6 +29,10 @@ inputs:
     description: Multi-line list of container images to pull in the background. Needs pit 0.4.0 or later.
     required: false
     default: ''
+  seccomp:
+    description: Mode of the no-sync seccomp filter during undercut (off or file). With file, undercut writes a seccomp profile for containers and sets PIT_SECCOMP and PIT_SECCOMP_PROFILE for later steps. Needs pit 0.4.1 or later, an undercut profile and nosync skip. Use it only on throwaway CI machines.
+    required: false
+    default: 'off'
   telemetry:
     description: Collect runner telemetry after undercut.
     required: false
@@ -58,6 +62,8 @@ outputs:
     description: Full path to the installed pit binary.
   results-file:
     description: Path to the OTLP JSONL results file.
+  seccomp-profile:
+    description: Path to the seccomp profile file for docker run --security-opt seccomp=PATH. Empty when pit did not write the profile.
   results-artifact:
     description: Name of the uploaded results artifact. Set in the post step.
 branding:

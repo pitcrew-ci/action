@@ -26,6 +26,7 @@ describe("readInputs", () => {
       resultsName: "",
       stableMtime: "",
       prepull: [],
+      seccomp: "off",
     });
   });
 
@@ -59,6 +60,7 @@ describe("readInputs", () => {
       resultsName: "",
       stableMtime: "",
       prepull: [],
+      seccomp: "off",
     });
   });
 
@@ -111,9 +113,37 @@ describe("readInputs", () => {
     }
   });
 
-  it("pins pit 0.4.0 as the default and in action.yml", () => {
-    expect(PIT_VERSION).toBe("0.4.0");
-    expect(readFileSync(new URL("../action.yml", import.meta.url), "utf8")).toContain("default: '0.4.0'");
+  it("pins pit 0.4.1 as the default and in action.yml", () => {
+    expect(PIT_VERSION).toBe("0.4.1");
+    expect(readFileSync(new URL("../action.yml", import.meta.url), "utf8")).toContain("default: '0.4.1'");
+  });
+
+  it("parses the seccomp input: empty is off, file is kept", () => {
+    expect(readInputs(makeGetter({ seccomp: "" })).seccomp).toBe("off");
+    expect(readInputs(makeGetter({ seccomp: " off " })).seccomp).toBe("off");
+    expect(readInputs(makeGetter({ undercut: "fast", seccomp: " file " })).seccomp).toBe("file");
+  });
+
+  it("throws on an invalid seccomp mode", () => {
+    expect(() => readInputs(makeGetter({ undercut: "fast", seccomp: "on" }))).toThrow(/invalid seccomp/i);
+    expect(() => readInputs(makeGetter({ undercut: "fast", seccomp: "FILE" }))).toThrow(/invalid seccomp/i);
+  });
+
+  it("refuses seccomp file with a pit version before 0.4.1", () => {
+    expect(() => readInputs(makeGetter({ version: "0.4.0", undercut: "fast", seccomp: "file" }))).toThrow(/needs pit 0\.4\.1/);
+    expect(() => readInputs(makeGetter({ version: "0.3.2", undercut: "fast", seccomp: "file" }))).toThrow(/needs pit 0\.4\.1/);
+    expect(readInputs(makeGetter({ version: "0.4.1", undercut: "fast", seccomp: "file" })).seccomp).toBe("file");
+    expect(readInputs(makeGetter({ version: "0.4.1-rc.1", undercut: "fast", seccomp: "file" })).seccomp).toBe("file");
+    expect(readInputs(makeGetter({ version: "0.5.0", undercut: "fast", seccomp: "file" })).seccomp).toBe("file");
+    expect(readInputs(makeGetter({ version: "1.0.0", undercut: "fast", seccomp: "file" })).seccomp).toBe("file");
+    expect(readInputs(makeGetter({ version: "0.4.0", seccomp: "off" })).seccomp).toBe("off");
+  });
+
+  it("refuses seccomp file without undercut or with a nosync mode other than skip", () => {
+    expect(() => readInputs(makeGetter({ seccomp: "file" }))).toThrow(/needs an undercut profile/);
+    expect(() => readInputs(makeGetter({ undercut: "fast", nosync: "count", seccomp: "file" }))).toThrow(/needs nosync "skip"/);
+    expect(() => readInputs(makeGetter({ undercut: "fast", nosync: "off", seccomp: "file" }))).toThrow(/needs nosync "skip"/);
+    expect(readInputs(makeGetter({ undercut: "durable", seccomp: "file" })).seccomp).toBe("file");
   });
 
   it("empty version uses the pinned default and a leading v is removed", () => {
