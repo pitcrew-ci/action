@@ -104,8 +104,15 @@ jobs:
           else
             # Graceful mode: pit records a skip or an error and the job passes.
             grep -q -e 'pitcrew.telemetry.snapshot' -e 'pitcrew.telemetry.error' "$RESULTS_FILE"
-            # libnosync works on Linux only, so the nosync action is skipped.
-            grep -q 'nosync: skipped' "$RESULTS_FILE"
+            # pit 0.3.0 and later apply nosync on macOS (pit undercut exec).
+            # Windows has no libnosync, so the nosync action is skipped there.
+            if [ "$RUNNER_OS" = macOS ]; then
+              grep -q 'nosync: applied' "$RESULTS_FILE"
+              # The action must not set DYLD_ variables for the job.
+              if env | grep -q '^DYLD_'; then echo "DYLD_ variable in the job" >&2; exit 1; fi
+            else
+              grep -q 'nosync: skipped' "$RESULTS_FILE"
+            fi
           fi
           # The results folder must not hold the host name.
           host=$(hostname)
