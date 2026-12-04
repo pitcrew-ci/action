@@ -7,7 +7,7 @@ import { reportUnexpected } from "./fail.js";
 import { type Inputs, readInputs } from "./inputs.js";
 import { install, type InstallOptions } from "./install.js";
 import { binaryName } from "./platform.js";
-import { commands, runCommands } from "./run.js";
+import { commands, envFileValue, runCommands } from "./run.js";
 
 export interface RunOptions {
   installOpts?: InstallOptions;
@@ -71,6 +71,12 @@ export async function run(opts?: RunOptions): Promise<void> {
   core.saveState("undercut", String(inputs.undercut !== ""));
 
   await runCommands(pitPath, commands(inputs), pitDir, inputs.strict);
+
+  // pit writes PIT_SECCOMP_PROFILE to GITHUB_ENV. The value is empty when
+  // pit did not write the profile file. Later steps read the variable.
+  const profile =
+    inputs.seccomp === "file" ? envFileValue(process.env.GITHUB_ENV, "PIT_SECCOMP_PROFILE") : "";
+  core.setOutput("seccomp-profile", profile);
 }
 
 if (!process.env.VITEST) {

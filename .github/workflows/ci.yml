@@ -71,7 +71,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.0' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.1' }}
           undercut: fast
           telemetry: 'true'
           upload-results: 'true'
@@ -160,6 +160,76 @@ jobs:
             exit 1
           fi
 
+  # The seccomp profile and the exec filter of pit 0.4.1. The action step
+  # writes PIT_SECCOMP and PIT_SECCOMP_PROFILE to GITHUB_ENV. Only later
+  # steps see them, so each check is in a later step. The probe calls fsync
+  # on a descriptor that is not open: EBADF without the filter, 0 with it.
+  e2e-seccomp:
+    if: vars.PIT_E2E == 'true'
+    needs: test
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-24.04
+          - ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: test/e2e/seccomp-probe/go.mod
+          cache: false
+
+      - name: Build the probe
+        working-directory: test/e2e/seccomp-probe
+        run: CGO_ENABLED=0 go build -o "$RUNNER_TEMP/probe" .
+
+      - name: Run PitCrew action
+        id: pit
+        uses: ./
+        with:
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.1' }}
+          undercut: fast
+          seccomp: file
+          # A fork pull request must keep the fast profile, so the checks hold.
+          allow-fork: 'true'
+          strict: 'true'
+
+      - name: Check the variables and the output
+        env:
+          OUTPUT_PROFILE: ${{ steps.pit.outputs.seccomp-profile }}
+        run: |
+          set -euo pipefail
+          test "$PIT_SECCOMP" = skip
+          test -n "$PIT_SECCOMP_PROFILE"
+          test -f "$PIT_SECCOMP_PROFILE"
+          test "$OUTPUT_PROFILE" = "$PIT_SECCOMP_PROFILE"
+
+      - name: Check fsync in a container
+        run: |
+          set -euo pipefail
+          docker version --format 'Docker {{.Server.Version}}'
+          out=$(docker run --rm -v "$RUNNER_TEMP/probe:/probe:ro" alpine:3.22 /probe)
+          echo "default profile: $out"
+          test "$out" = fsync_badfd=EBADF
+          out=$(docker run --rm --security-opt "seccomp=$PIT_SECCOMP_PROFILE" -v "$RUNNER_TEMP/probe:/probe:ro" alpine:3.22 /probe)
+          echo "pit profile: $out"
+          test "$out" = fsync_badfd=0
+
+      - name: Check pit undercut exec --seccomp
+        run: |
+          set -euo pipefail
+          pit undercut exec --seccomp -- "$RUNNER_TEMP/probe" child 2>&1 | tee exec.out
+          grep -qF "applied: seccomp filter, $(uname -m), no_new_privs" exec.out
+          test "$(grep -cxF fsync_badfd=0 exec.out)" = 2
+
   # The upload runs in the post step of the action. This job downloads the
   # artifact after the e2e job ended, so it proves that the upload worked.
   e2e-artifact:
@@ -236,7 +306,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.0' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.1' }}
           undercut: fast
           nosync: count
           allow-fork: 'true'
@@ -266,7 +336,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     container: alpine:3.22
     env:
-      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.0' }}
+      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.1' }}
     steps:
       - name: Install pit
         run: |
