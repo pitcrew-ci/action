@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readInputs } from "../src/inputs.js";
 import { PIT_VERSION } from "../src/version.js";
@@ -108,6 +109,11 @@ describe("readInputs", () => {
       if (bad === "0.1.0 ") continue; // trimmed: valid
       expect(() => readInputs(makeGetter({ version: bad })), bad).toThrow(/Invalid version/);
     }
+  });
+
+  it("pins pit 0.4.0 as the default and in action.yml", () => {
+    expect(PIT_VERSION).toBe("0.4.0");
+    expect(readFileSync(new URL("../action.yml", import.meta.url), "utf8")).toContain("default: '0.4.0'");
   });
 
   it("empty version uses the pinned default and a leading v is removed", () => {

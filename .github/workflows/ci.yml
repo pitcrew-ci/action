@@ -65,7 +65,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.3.2' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.0' }}
           undercut: fast
           telemetry: 'true'
           upload-results: 'true'
@@ -73,6 +73,9 @@ jobs:
           allow-fork: 'true'
           results-name: ${{ env.RESULTS_NAME }}
           strict: ${{ runner.os == 'Linux' && 'true' || 'false' }}
+          stable-mtime: blob
+          # Docker is on the Linux runners only.
+          prepull: ${{ runner.os == 'Linux' && 'hello-world:latest' || '' }}
 
       - name: Verify pit binary
         shell: bash
@@ -81,6 +84,20 @@ jobs:
         run: |
           test -n "$PIT_PATH"
           pit version
+
+      - name: Verify stable-mtime and prepull
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The file time comes from the blob id: 2000-01-01 plus 7 hex digits as seconds.
+          id=$(git ls-files -s action.yml | awk '{print $2}')
+          test "$(stat -c %Y action.yml)" = "$((946684800 + 16#${id:0:7}))"
+          test -z "$(git status --porcelain)"
+          # The pull started in the step of the action. This step reads its result.
+          pit garage prepull --wait 2>&1 | tee wait.log
+          grep -q 'pit garage: hello-world:latest applied: ' wait.log
+          docker image inspect hello-world:latest > /dev/null
 
       - name: Verify results file
         shell: bash
@@ -197,7 +214,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.3.2' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.0' }}
           undercut: fast
           nosync: count
           allow-fork: 'true'
@@ -227,7 +244,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     container: alpine:3.22
     env:
-      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.3.2' }}
+      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.0' }}
     steps:
       - name: Install pit
         run: |
