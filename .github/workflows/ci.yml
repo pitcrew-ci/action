@@ -165,7 +165,9 @@ jobs:
             # Fallback: read the log of the e2e job. The post step runs the revert.
             id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
               --jq '.jobs[] | select(.name == env.JOB_NAME) | .id')
-            gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" > job.log
+            # gh refuses a log with terminal escape sequences, so use curl.
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" > job.log
             grep -q 'pit undercut --revert' job.log
             if grep -q '##\[error\]' job.log; then echo 'the e2e job log has an error'; exit 1; fi
             echo success > post.txt
