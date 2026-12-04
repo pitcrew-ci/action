@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readInputs } from "../src/inputs.js";
 import { PIT_VERSION } from "../src/version.js";
@@ -23,6 +24,8 @@ describe("readInputs", () => {
       allowFork: false,
       strict: false,
       resultsName: "",
+      stableMtime: "",
+      prepull: [],
     });
   });
 
@@ -54,7 +57,33 @@ describe("readInputs", () => {
       allowFork: true,
       strict: true,
       resultsName: "",
+      stableMtime: "",
+      prepull: [],
     });
+  });
+
+  it("parses stable-mtime and the multi-line prepull list", () => {
+    const inputs = readInputs(makeGetter({ version: "0.4.0", "stable-mtime": " blob ", prepull: "\n postgres:17 \n\nredis:8\r\n" }));
+    expect(inputs.stableMtime).toBe("blob");
+    expect(inputs.prepull).toEqual(["postgres:17", "redis:8"]);
+  });
+
+  it("throws on an invalid stable-mtime mode", () => {
+    expect(() => readInputs(makeGetter({ "stable-mtime": "commit" }))).toThrow(/invalid stable-mtime/i);
+  });
+
+  it("refuses the new inputs with a pit version before 0.4.0", () => {
+    expect(() => readInputs(makeGetter({ version: "0.3.2", "stable-mtime": "blob" }))).toThrow(/need pit 0\.4\.0/);
+    expect(() => readInputs(makeGetter({ version: "0.3.2", prepull: "redis:8" }))).toThrow(/need pit 0\.4\.0/);
+    expect(readInputs(makeGetter({ version: "0.4.0-rc.1", prepull: "redis:8" })).prepull).toEqual(["redis:8"]);
+    expect(readInputs(makeGetter({ version: "1.0.0", "stable-mtime": "fixed" })).stableMtime).toBe("fixed");
+    expect(readInputs(makeGetter({ version: "0.3.2" })).version).toBe("0.3.2");
+  });
+
+  it("accepts the exact 0.4.0 boundary and refuses a 0.3 pre-release", () => {
+    expect(readInputs(makeGetter({ version: "0.4.0", "stable-mtime": "blob", prepull: "redis:8" })).stableMtime).toBe("blob");
+    expect(() => readInputs(makeGetter({ version: "0.3.9-rc.1", "stable-mtime": "blob" }))).toThrow(/need pit 0\.4\.0/);
+    expect(readInputs(makeGetter({ version: "0.3.2", "stable-mtime": "" })).stableMtime).toBe("");
   });
 
   it("invalid profile throws an input error", () => {
@@ -80,6 +109,11 @@ describe("readInputs", () => {
       if (bad === "0.1.0 ") continue; // trimmed: valid
       expect(() => readInputs(makeGetter({ version: bad })), bad).toThrow(/Invalid version/);
     }
+  });
+
+  it("pins pit 0.4.0 as the default and in action.yml", () => {
+    expect(PIT_VERSION).toBe("0.4.0");
+    expect(readFileSync(new URL("../action.yml", import.meta.url), "utf8")).toContain("default: '0.4.0'");
   });
 
   it("empty version uses the pinned default and a leading v is removed", () => {

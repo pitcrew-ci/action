@@ -57,6 +57,12 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The pull must start from an empty image cache, so it is still running
+      # when the step of the action ends.
+      - name: Remove the test image
+        if: runner.os == 'Linux'
+        run: docker rmi -f postgres:17.2-alpine || true
+
       # Linux supports every undercut action, so strict mode must pass there.
       # macOS and Windows skip libnosync, tmpfs and hygiene. Strict mode
       # fails on a skipped action, so these runners use the default mode and
@@ -65,7 +71,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.3.2' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.0' }}
           undercut: fast
           telemetry: 'true'
           upload-results: 'true'
@@ -73,6 +79,24 @@ jobs:
           allow-fork: 'true'
           results-name: ${{ env.RESULTS_NAME }}
           strict: ${{ runner.os == 'Linux' && 'true' || 'false' }}
+          stable-mtime: blob
+          # Docker is on the Linux runners only. The first image is a multi-arch
+          # image of some 100 MB. The second image does not exist.
+          prepull: ${{ runner.os == 'Linux' && fromJSON('"postgres:17.2-alpine\nregistry.invalid/pit/none:1"') || '' }}
+
+      # This step follows the action step directly. It proves that the pull
+      # worker outlives the step that started it.
+      - name: Check the pull worker is alive
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          pidfile=$(find "${PIT_DIR:-$RUNNER_TEMP/pitcrew}/prepull" -name '*.pid' | head -n 1)
+          test -n "$pidfile"
+          pid=$(tr -d '[:space:]' < "$pidfile")
+          kill -0 "$pid"
+          test ! -e "${pidfile%.pid}.done"
+          echo "the pull worker (pid $pid) is alive after the step of the action"
 
       - name: Verify pit binary
         shell: bash
@@ -81,6 +105,21 @@ jobs:
         run: |
           test -n "$PIT_PATH"
           pit version
+
+      - name: Verify stable-mtime and prepull
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The file time comes from the blob id: 2000-01-01 plus 7 hex digits as seconds.
+          id=$(git ls-files -s action.yml | awk '{print $2}')
+          test "$(stat -c %Y action.yml)" = "$((946684800 + 16#${id:0:7}))"
+          test -z "$(git status --porcelain)"
+          # The pull started in the step of the action. This step reads its result.
+          pit garage prepull --wait 2>&1 | tee wait.log
+          grep -q 'pit garage: postgres:17.2-alpine applied: ' wait.log
+          grep -q 'pit garage: registry.invalid/pit/none:1 failed: ' wait.log
+          docker image inspect postgres:17.2-alpine > /dev/null
 
       - name: Verify results file
         shell: bash
@@ -197,7 +236,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.3.2' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.0' }}
           undercut: fast
           nosync: count
           allow-fork: 'true'
@@ -227,7 +266,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     container: alpine:3.22
     env:
-      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.3.2' }}
+      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.0' }}
     steps:
       - name: Install pit
         run: |
