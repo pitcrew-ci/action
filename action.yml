@@ -4,7 +4,7 @@ inputs:
   version:
     description: Version of pit to install without a leading v.
     required: false
-    default: '0.2.0'
+    default: '0.2.1'
   undercut:
     description: Undercut profile to apply (fast, durable, or empty to skip).
     required: false

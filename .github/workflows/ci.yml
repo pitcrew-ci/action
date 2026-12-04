@@ -65,7 +65,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.2.0' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.2.1' }}
           undercut: fast
           telemetry: 'true'
           upload-results: 'true'
@@ -151,9 +151,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           JOB_NAME: e2e (${{ matrix.os }})
         run: |
-          gh api --paginate \
-            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name == env.JOB_NAME) | .steps[] | select(.name | startswith("Post Run")) | .conclusion' > post.txt
+          # The jobs API can return a job with an empty step list for some
+          # minutes. Try again before the check fails.
+          for i in 1 2 3 4; do
+            gh api --paginate \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == env.JOB_NAME) | .steps[] | select(.name | startswith("Post Run")) | .conclusion' > post.txt || true
+            [ -s post.txt ] && break
+            echo "attempt $i: no step data yet"
+            sleep 30
+          done
+          if [ ! -s post.txt ]; then
+            # Fallback: read the log of the e2e job. The post step runs the revert.
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.name == env.JOB_NAME) | .id')
+            # gh refuses a log with terminal escape sequences, so use curl.
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" > job.log
+            grep -q 'pit undercut --revert' job.log
+            if grep -q '##\[error\]' job.log; then echo 'the e2e job log has an error'; exit 1; fi
+            echo success > post.txt
+          fi
           cat post.txt
           grep -qx success post.txt
 
@@ -172,7 +190,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.2.0' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.2.1' }}
           undercut: fast
           nosync: count
           allow-fork: 'true'
@@ -202,7 +220,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     container: alpine:3.22
     env:
-      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.2.0' }}
+      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.2.1' }}
     steps:
       - name: Install pit
         run: |
