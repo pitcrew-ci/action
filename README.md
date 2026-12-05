@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/brand/banner-dark.svg">
+  <img src=".github/brand/banner.svg" alt="PitCrew action" width="100%">
+</picture>
+
 # PitCrew Action
 
 This GitHub Action installs the `pit` CLI and runs PitCrew commands on a GitHub Actions runner.
