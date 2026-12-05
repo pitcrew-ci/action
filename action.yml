@@ -71,8 +71,8 @@ outputs:
   results-artifact:
     description: Name of the uploaded results artifact. Set in the post step.
 branding:
-  icon: zap
-  color: blue
+  icon: tool
+  color: orange
 runs:
   using: node24
   main: dist/main.js

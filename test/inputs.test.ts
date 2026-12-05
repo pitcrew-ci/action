@@ -120,6 +120,12 @@ describe("readInputs", () => {
     expect(readFileSync(new URL("../action.yml", import.meta.url), "utf8")).toContain("default: '0.4.4'");
   });
 
+  it("sets the Marketplace branding in action.yml", () => {
+    const yml = readFileSync(new URL("../action.yml", import.meta.url), "utf8");
+    expect(yml).toContain("icon: tool");
+    expect(yml).toContain("color: orange");
+  });
+
   it("parses the seccomp input: empty is off, file is kept", () => {
     expect(readInputs(makeGetter({ seccomp: "" })).seccomp).toBe("off");
     expect(readInputs(makeGetter({ seccomp: " off " })).seccomp).toBe("off");
