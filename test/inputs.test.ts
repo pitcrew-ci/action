@@ -115,9 +115,9 @@ describe("readInputs", () => {
     }
   });
 
-  it("pins pit 0.4.3 as the default and in action.yml", () => {
-    expect(PIT_VERSION).toBe("0.4.3");
-    expect(readFileSync(new URL("../action.yml", import.meta.url), "utf8")).toContain("default: '0.4.3'");
+  it("pins pit 0.4.4 as the default and in action.yml", () => {
+    expect(PIT_VERSION).toBe("0.4.4");
+    expect(readFileSync(new URL("../action.yml", import.meta.url), "utf8")).toContain("default: '0.4.4'");
   });
 
   it("parses the seccomp input: empty is off, file is kept", () => {

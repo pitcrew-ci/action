@@ -73,7 +73,7 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.3' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.4' }}
           telemetry: 'false'
           summary: 'false'
           strict: 'true'
@@ -136,7 +136,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.3' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.4' }}
           undercut: fast
           telemetry: 'true'
           upload-results: 'true'
@@ -243,7 +243,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.3' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.4' }}
           undercut: fast
           seccomp: file
           # A fork pull request must keep the fast profile, so the checks hold.
@@ -307,7 +307,7 @@ jobs:
       - name: Run PitCrew action
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.3' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.4' }}
           undercut: fast
           npm-env: quiet
           # A fork pull request must keep the fast profile, so the checks hold.
@@ -456,7 +456,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.3' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.4' }}
           undercut: fast
           nosync: count
           allow-fork: 'true'
@@ -486,7 +486,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     container: alpine:3.22
     env:
-      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.3' }}
+      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.4' }}
     steps:
       - name: Install pit
         run: |

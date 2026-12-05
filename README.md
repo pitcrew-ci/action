@@ -214,7 +214,7 @@ Run `pit summary` before `pit export`. The summary command converts the sync rec
 
 | Name | Default | Description |
 | --- | --- | --- |
-| `version` | `0.4.3` | Version of `pit` to install without a leading `v`. |
+| `version` | `0.4.4` | Version of `pit` to install without a leading `v`. |
 | `undercut` | `""` | Undercut profile to apply (`fast`, `durable`, or empty to skip). |
 | `nosync` | `skip` | Mode for nosync during undercut (`skip`, `count`, or `off`). |
 | `tmpfs` | `""` | Multi-line list of `DIR:SIZE` entries for `--tmpfs`. |
@@ -268,7 +268,7 @@ jobs:
       - name: Install pit
         run: |
           apk add --no-cache curl
-          version=0.4.3
+          version=0.4.4
           base="https://github.com/pitcrew-ci/pit/releases/download/v${version}"
           file="pit_${version}_linux_arm64.tar.gz"
           curl -fsSLO "$base/$file"
