@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.5
+
+### Changes
+
+- Marketplace branding: the `tool` icon and the `orange` colour.
+
 ## 0.4.4
 
 ### Changes
