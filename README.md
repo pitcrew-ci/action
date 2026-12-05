@@ -149,6 +149,11 @@ steps:
   value. The post step runs after the last step, so no step of your job sees
   the change. The action needs no other change for the revert. A value that a
   later job sets stays.
+- pit 0.4.3 also writes a random `PIT_NPM_ENV_TOKEN` to `GITHUB_ENV`. The
+  revert acts only on the entries that have the token of the current job.
+  Matrix legs on one persistent runner do not revert the variables of each
+  other. Do not set or change `PIT_NPM_ENV_TOKEN` in your job. If it is
+  missing in the post step, pit keeps the variables as they are.
 
 Measurements (from the pit 0.4.2 release notes):
 
@@ -209,7 +214,7 @@ Run `pit summary` before `pit export`. The summary command converts the sync rec
 
 | Name | Default | Description |
 | --- | --- | --- |
-| `version` | `0.4.2` | Version of `pit` to install without a leading `v`. |
+| `version` | `0.4.3` | Version of `pit` to install without a leading `v`. |
 | `undercut` | `""` | Undercut profile to apply (`fast`, `durable`, or empty to skip). |
 | `nosync` | `skip` | Mode for nosync during undercut (`skip`, `count`, or `off`). |
 | `tmpfs` | `""` | Multi-line list of `DIR:SIZE` entries for `--tmpfs`. |
@@ -263,7 +268,7 @@ jobs:
       - name: Install pit
         run: |
           apk add --no-cache curl
-          version=0.4.2
+          version=0.4.3
           base="https://github.com/pitcrew-ci/pit/releases/download/v${version}"
           file="pit_${version}_linux_arm64.tar.gz"
           curl -fsSLO "$base/$file"

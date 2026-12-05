@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.4.3
+
+### Changes
+
+- The default pit version is 0.4.3. The action checks each download
+  against `checksums.txt` of the pit release, as before.
+
+### Fixes (in pit 0.4.3)
+
+- With `npm-env: quiet`, pit also writes a random `PIT_NPM_ENV_TOKEN` to
+  `GITHUB_ENV`. The revert in the post step acts only on the entries with the
+  token of the current job. Matrix legs on one persistent runner no longer
+  revert the variables of each other. The post step passes its environment to
+  pit, so it needs no change.
+- A refused seccomp filter now reports the state of `NO_NEW_PRIVS` in the
+  result.
+
+### Tests
+
+- The CI job `e2e-npm-env` checks that `PIT_NPM_ENV_TOKEN` is set in later
+  steps. The new job `e2e-npm-env-post` reads the log of the post step. It
+  checks that the revert cleared the npm variables that pit set, and that
+  no entry was dropped because of a token.
+
 ## 0.4.2
 
 ### Changes
