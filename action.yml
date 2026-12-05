@@ -1,10 +1,10 @@
-name: PitCrew
+name: PitCrew CI
 description: Install and run the PitCrew CLI on GitHub Actions runners.
 inputs:
   version:
     description: Version of pit to install without a leading v.
     required: false
-    default: '0.4.3'
+    default: '0.4.4'
   undercut:
     description: Undercut profile to apply (fast, durable, or empty to skip).
     required: false

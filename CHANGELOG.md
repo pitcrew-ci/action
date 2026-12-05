@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.4
+
+### Changes
+
+- The default pit version is 0.4.4. pit 0.4.4 adds a Homebrew cask and has
+  no change on runners.
+- The action name in `action.yml` is now `PitCrew CI`. The name `PitCrew`
+  matches another GitHub account, and the GitHub Marketplace refuses such a
+  name. `uses: pitcrew-ci/action@v0` does not change.
+
 ## 0.4.3
 
 ### Changes
