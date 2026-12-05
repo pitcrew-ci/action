@@ -73,7 +73,7 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.2' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.3' }}
           telemetry: 'false'
           summary: 'false'
           strict: 'true'
@@ -136,7 +136,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.2' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.3' }}
           undercut: fast
           telemetry: 'true'
           upload-results: 'true'
@@ -243,7 +243,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.2' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.3' }}
           undercut: fast
           seccomp: file
           # A fork pull request must keep the fast profile, so the checks hold.
@@ -278,7 +278,7 @@ jobs:
           grep -qF "applied: seccomp filter, $(uname -m), no_new_privs" exec.out
           test "$(grep -cxF fsync_badfd=0 exec.out)" = 2
 
-  # The npm quiet variables of pit 0.4.2. The action step writes them to
+  # The npm quiet variables of pit 0.4.2 and the token of pit 0.4.3. The action step writes them to
   # GITHUB_ENV. Only later steps see them, so each check is in a later step.
   # The case "user" sets NPM_CONFIG_AUDIT at job level. That value must stay.
   # An empty job-level value counts as not set.
@@ -294,6 +294,7 @@ jobs:
             audit: ''
           - case: user
             audit: 'true'
+    name: e2e-npm-env (${{ matrix.case }})
     runs-on: ubuntu-24.04
     env:
       NPM_CONFIG_AUDIT: ${{ matrix.audit }}
@@ -306,7 +307,7 @@ jobs:
       - name: Run PitCrew action
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.2' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.3' }}
           undercut: fast
           npm-env: quiet
           # A fork pull request must keep the fast profile, so the checks hold.
@@ -318,6 +319,8 @@ jobs:
           CASE: ${{ matrix.case }}
         run: |
           set -euo pipefail
+          # pit 0.4.3 writes a token with the variables. The post step needs it.
+          test -n "${PIT_NPM_ENV_TOKEN:-}"
           test "$NPM_CONFIG_FUND" = false
           test "$NPM_CONFIG_UPDATE_NOTIFIER" = false
           test "$NPM_CONFIG_PROGRESS" = false
@@ -328,6 +331,54 @@ jobs:
             test "$NPM_CONFIG_AUDIT" = false
           fi
           npm config get audit
+
+  # The post step of e2e-npm-env runs after the last step of that job. This
+  # job reads the log of that job. The revert of pit 0.4.3 must clear the npm
+  # variables that pit set: four in the case "default", three in the case
+  # "user" (pit set no NPM_CONFIG_AUDIT there). No entry may be dropped
+  # because of a token.
+  e2e-npm-env-post:
+    if: vars.PIT_E2E == 'true'
+    needs: e2e-npm-env
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: default
+            cleared: 4
+          - case: user
+            cleared: 3
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check the revert in the log of the post step
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB_NAME: e2e-npm-env (${{ matrix.case }})
+          CLEARED: ${{ matrix.cleared }}
+        run: |
+          set -euo pipefail
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == env.JOB_NAME) | .id')
+          test -n "$id"
+          # gh refuses a log with terminal escape sequences, so use curl.
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" > job.log
+          grep 'revert_env' job.log || true
+          test "$(grep -c 'revert_env applied: cleared NPM_CONFIG_' job.log)" = "$CLEARED"
+          if grep -q 'belongs to another job\|no PIT_NPM_ENV_TOKEN\|has no token' job.log; then
+            echo 'the revert dropped an entry because of the token'
+            exit 1
+          fi
+          if [ "$JOB_NAME" = 'e2e-npm-env (user)' ]; then
+            if grep -q 'revert_env applied: cleared NPM_CONFIG_AUDIT' job.log; then
+              echo 'the revert cleared the value of the user'
+              exit 1
+            fi
+          fi
 
   # The upload runs in the post step of the action. This job downloads the
   # artifact after the e2e job ended, so it proves that the upload worked.
@@ -405,7 +456,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.2' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.3' }}
           undercut: fast
           nosync: count
           allow-fork: 'true'
@@ -435,7 +486,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     container: alpine:3.22
     env:
-      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.2' }}
+      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.3' }}
     steps:
       - name: Install pit
         run: |
