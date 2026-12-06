@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,6 +47,8 @@ jobs:
         os:
           - ubuntu-24.04
           - ubuntu-24.04-arm
+          - ubuntu-26.04
+          - ubuntu-26.04-arm
           - macos-latest
           - windows-latest
     runs-on: ${{ matrix.os }}
@@ -61,13 +63,13 @@ jobs:
       # when the prepull step ends.
       - name: Remove the test image
         if: runner.os == 'Linux'
-        run: docker rmi -f opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240 || true
+        run: docker rmi -f opensearchproject/opensearch:3.10.1@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464 || true
 
       # The prepull runs in its own action call with no telemetry. The check
       # step then starts within about 1 s after the pull starts. In the call
       # below, telemetry takes 46 to 66 s, and the pull ends before the step
       # ends (CI run 47436755518). The first image is a multi-arch image of
-      # some 1,000 MB on x64 and 780 MB on arm64 (compressed), so the pull
+      # some 1,160 MB on x64 and 885 MB on arm64 (compressed), so the pull
       # lasts some 15 s. The second image does not exist.
       - name: Start the prepull
         if: runner.os == 'Linux'
@@ -78,7 +80,7 @@ jobs:
           summary: 'false'
           strict: 'true'
           prepull: |
-            opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240
+            opensearchproject/opensearch:3.10.1@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464
             registry.invalid/pit/none:1
 
       # This step follows the prepull step directly. It proves that the pull
@@ -125,7 +127,7 @@ jobs:
           # Each status line is INDEX, a tab, ok or fail, a tab, and the text.
           grep -q "^0"$'\t'"ok"$'\t' "$status"
           grep -q "^1"$'\t'"fail"$'\t' "$status"
-          docker image inspect opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240 > /dev/null
+          docker image inspect opensearchproject/opensearch:3.10.1@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464 > /dev/null
           echo "the pull worker finished the pull after the step of the action"
 
       # Linux supports every undercut action, so strict mode must pass there.
@@ -165,9 +167,9 @@ jobs:
           test -z "$(git status --porcelain)"
           # The pull started in the prepull step. This step reads its result.
           pit garage prepull --wait 2>&1 | tee wait.log
-          grep -qF 'pit garage: opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240 applied: ' wait.log
+          grep -qF 'pit garage: opensearchproject/opensearch:3.10.1@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464 applied: ' wait.log
           grep -q 'pit garage: registry.invalid/pit/none:1 failed: ' wait.log
-          docker image inspect opensearchproject/opensearch:2.19.2@sha256:69588c664014fa3d3260ed5dd337f8538fec94790dad00bfbe92301eaaaac240 > /dev/null
+          docker image inspect opensearchproject/opensearch:3.10.1@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464 > /dev/null
 
       - name: Verify results file
         shell: bash
@@ -222,6 +224,8 @@ jobs:
         os:
           - ubuntu-24.04
           - ubuntu-24.04-arm
+          - ubuntu-26.04
+          - ubuntu-26.04-arm
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out repository
@@ -264,10 +268,10 @@ jobs:
         run: |
           set -euo pipefail
           docker version --format 'Docker {{.Server.Version}}'
-          out=$(docker run --rm -v "$RUNNER_TEMP/probe:/probe:ro" alpine:3.22 /probe)
+          out=$(docker run --rm -v "$RUNNER_TEMP/probe:/probe:ro" alpine:3.25 /probe)
           echo "default profile: $out"
           test "$out" = fsync_badfd=EBADF
-          out=$(docker run --rm --security-opt "seccomp=$PIT_SECCOMP_PROFILE" -v "$RUNNER_TEMP/probe:/probe:ro" alpine:3.22 /probe)
+          out=$(docker run --rm --security-opt "seccomp=$PIT_SECCOMP_PROFILE" -v "$RUNNER_TEMP/probe:/probe:ro" alpine:3.25 /probe)
           echo "pit profile: $out"
           test "$out" = fsync_badfd=0
 
@@ -295,7 +299,7 @@ jobs:
           - case: user
             audit: 'true'
     name: e2e-npm-env (${{ matrix.case }})
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       NPM_CONFIG_AUDIT: ${{ matrix.audit }}
     steps:
@@ -349,7 +353,7 @@ jobs:
             cleared: 4
           - case: user
             cleared: 3
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       actions: read
       contents: read
@@ -391,9 +395,11 @@ jobs:
         os:
           - ubuntu-24.04
           - ubuntu-24.04-arm
+          - ubuntu-26.04
+          - ubuntu-26.04-arm
           - macos-latest
           - windows-latest
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       actions: read
       contents: read
@@ -446,8 +452,8 @@ jobs:
   # error at the first "uses" step. The arm64 job below uses the workaround.
   alpine-x64:
     needs: test
-    runs-on: ubuntu-24.04
-    container: alpine:3.22
+    runs-on: ubuntu-26.04
+    container: alpine:3.25
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -483,8 +489,8 @@ jobs:
   # install pit with curl and check the file with checksums.txt.
   alpine-arm64:
     needs: test
-    runs-on: ubuntu-24.04-arm
-    container: alpine:3.22
+    runs-on: ubuntu-26.04-arm
+    container: alpine:3.25
     env:
       PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.4' }}
     steps:
