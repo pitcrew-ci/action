@@ -37,13 +37,13 @@ steps:
 
 ```yaml
 steps:
-  - uses: actions/checkout@v6
-  - uses: actions/setup-go@v6
+  - uses: actions/checkout@v7
+  - uses: actions/setup-go@v7
   - uses: pitcrew-ci/action@v0
     with:
       stable-mtime: blob
       prepull: |
-        postgres:17
+        postgres:19
         redis:8
   - run: go test ./...
   - run: docker compose up -d --wait
@@ -81,7 +81,7 @@ steps:
       undercut: fast
       seccomp: file
   # A later step: the variables are set from here on.
-  - run: docker run --rm --security-opt "seccomp=$PIT_SECCOMP_PROFILE" postgres:17
+  - run: docker run --rm --security-opt "seccomp=$PIT_SECCOMP_PROFILE" postgres:19
   - run: go test -exec "pit undercut exec --seccomp --" ./...
 ```
 
@@ -189,7 +189,7 @@ This workflow runs a follow-up step that exports the results file to a secret OT
 ```yaml
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       PIT_OTLP_ENDPOINT: ${{ secrets.PIT_OTLP_ENDPOINT }}
     steps:
@@ -250,7 +250,7 @@ The post step runs at the end of the job. Later steps of the same job cannot rea
 
 The action runs in a container job on Alpine with these limits.
 
-- On an x64 runner, the action works in `container: alpine:3.22`. The runner
+- On an x64 runner, the action works in `container: alpine:3.25`. The runner
   supplies a Node.js for Alpine. The action installs the musl build of
   libnosync. This is tested in CI (job `alpine-x64`).
 - On an arm64 runner, the runner refuses every JavaScript action in an Alpine
@@ -267,8 +267,8 @@ The workaround for arm64 (and for any container without Node.js): do not use
 ```yaml
 jobs:
   build:
-    runs-on: ubuntu-24.04-arm
-    container: alpine:3.22
+    runs-on: ubuntu-26.04-arm
+    container: alpine:3.25
     steps:
       - name: Install pit
         run: |
