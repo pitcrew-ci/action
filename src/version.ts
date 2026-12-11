@@ -3,4 +3,4 @@
 /**
  * Default version of the pit CLI pinned by this action.
  */
-export const PIT_VERSION = "0.4.4";
+export const PIT_VERSION = "0.4.5";

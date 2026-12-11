@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.6
+
+### Changes
+
+- The default pit version is 0.4.5. pit 0.4.5 adds
+  `pit garage preset --password` for the postgres preset. Its seccomp docs
+  and help use `sudo --preserve-env=LIST`, because sudo-rs on Ubuntu 26.04
+  ignores `sudo -E`.
+
 ## 0.4.5
 
 ### Changes
