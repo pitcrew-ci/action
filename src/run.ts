@@ -11,7 +11,13 @@ import type { Inputs } from "./inputs.js";
 export function commands(inputs: Inputs): string[][] {
   const list: string[][] = [];
 
-  // The pull starts first, so it runs during the other commands.
+  // The database starts first, so its image pull and its start run during
+  // the other commands and the next steps.
+  if (inputs.start !== "") {
+    list.push(["garage", "start", inputs.start]);
+  }
+
+  // The pull starts early too, so it runs during the other commands.
   if (inputs.prepull.length > 0) {
     list.push(["garage", "prepull", "--", ...inputs.prepull]);
   }

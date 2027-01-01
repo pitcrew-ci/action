@@ -26,6 +26,7 @@ describe("readInputs", () => {
       resultsName: "",
       stableMtime: "",
       prepull: [],
+      start: "",
       seccomp: "off",
       npmEnv: "off",
     });
@@ -61,6 +62,7 @@ describe("readInputs", () => {
       resultsName: "",
       stableMtime: "",
       prepull: [],
+      start: "",
       seccomp: "off",
       npmEnv: "off",
     });
@@ -115,9 +117,19 @@ describe("readInputs", () => {
     }
   });
 
-  it("pins pit 0.4.5 as the default and in action.yml", () => {
-    expect(PIT_VERSION).toBe("0.4.5");
-    expect(readFileSync(new URL("../action.yml", import.meta.url), "utf8")).toContain("default: '0.4.5'");
+  it("parses start and accepts PostgreSQL only", () => {
+    const digest = `postgres:19@sha256:${"a".repeat(64)}`;
+    expect(readInputs(makeGetter({ version: "0.4.6", start: " postgres:19 " })).start).toBe("postgres:19");
+    expect(readInputs(makeGetter({ version: "0.4.6", start: digest })).start).toBe(digest);
+    for (const bad of ["mysql:9.7", "postgresql:17", "postgres:17\npostgres:18", "postgres:17 --name x", "--wait"]) {
+      expect(() => readInputs(makeGetter({ version: "0.4.6", start: bad }))).toThrow(/Invalid start.*service-containers-in-step/s);
+    }
+    expect(() => readInputs(makeGetter({ version: "0.4.5", start: "postgres:19" }))).toThrow(/needs pit 0\.4\.6/);
+  });
+
+  it("pins pit 0.4.6 as the default and in action.yml", () => {
+    expect(PIT_VERSION).toBe("0.4.6");
+    expect(readFileSync(new URL("../action.yml", import.meta.url), "utf8")).toContain("default: '0.4.6'");
   });
 
   it("sets the Marketplace branding in action.yml", () => {

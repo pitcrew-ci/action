@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.7
+
+### Features
+
+- New input `start`: starts a PostgreSQL container with the CI settings of
+  pit in the background, for example `start: postgres:19`. Run
+  `pit garage start --wait` in a step before the tests. The post step removes
+  the container. The input supports PostgreSQL only.
+
+### Changes
+
+- The default pit version is 0.4.6, which adds `pit garage start`.
+
 ## 0.4.6
 
 ### Changes

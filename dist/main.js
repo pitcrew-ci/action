@@ -23362,9 +23362,10 @@ function reportUnexpected(err, strict) {
 }
 
 // src/version.ts
-var PIT_VERSION = "0.4.5";
+var PIT_VERSION = "0.4.6";
 
 // src/inputs.ts
+var START_PATTERN = /^postgres([:@][^\s]+)?$/;
 var VALID_UNDERCUT = /* @__PURE__ */ new Set(["", "fast", "durable"]);
 var VERSION_PATTERN = /^\d+\.\d+\.\d+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
 var RESULTS_NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
@@ -23436,6 +23437,19 @@ function readInputs(get) {
       );
     }
   }
+  const start = get("start").trim();
+  if (start !== "") {
+    if (!START_PATTERN.test(start)) {
+      throw new Error(
+        `Invalid start: "${start}". Use one PostgreSQL image, for example "postgres:19". For other databases see https://pitcrew-ci.dev/recipes/service-containers-in-step/`
+      );
+    }
+    if (!versionAtLeast(version, [0, 4, 6])) {
+      throw new Error(
+        `The input start needs pit 0.4.6 or later. The version is ${version}.`
+      );
+    }
+  }
   const seccompRaw = get("seccomp").trim() || "off";
   if (!VALID_SECCOMP.has(seccompRaw)) {
     throw new Error(
@@ -23497,6 +23511,7 @@ function readInputs(get) {
     resultsName,
     stableMtime: stableMtimeRaw,
     prepull,
+    start,
     seccomp: seccompRaw,
     npmEnv: npmEnvRaw
   };
@@ -24066,6 +24081,9 @@ async function install(versionInput, opts) {
 import * as fs5 from "node:fs";
 function commands(inputs) {
   const list = [];
+  if (inputs.start !== "") {
+    list.push(["garage", "start", inputs.start]);
+  }
   if (inputs.prepull.length > 0) {
     list.push(["garage", "prepull", "--", ...inputs.prepull]);
   }
@@ -24191,6 +24209,7 @@ async function run(opts) {
   saveState("strict", String(inputs.strict));
   saveState("results-name", inputs.resultsName);
   saveState("undercut", String(inputs.undercut !== ""));
+  saveState("start", String(inputs.start !== ""));
   await runCommands(pitPath, commands(inputs), pitDir, inputs.strict);
   const profile = inputs.seccomp === "file" ? envFileValue(process.env.GITHUB_ENV, "PIT_SECCOMP_PROFILE") : "";
   setOutput("seccomp-profile", profile);

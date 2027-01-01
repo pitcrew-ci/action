@@ -4,7 +4,7 @@ inputs:
   version:
     description: Version of pit to install without a leading v.
     required: false
-    default: '0.4.5'
+    default: '0.4.6'
   undercut:
     description: Undercut profile to apply (fast, durable, or empty to skip).
     required: false
@@ -27,6 +27,10 @@ inputs:
     default: ''
   prepull:
     description: Multi-line list of container images to pull in the background. Needs pit 0.4.0 or later.
+    required: false
+    default: ''
+  start:
+    description: PostgreSQL image to start in the background with the CI settings of pit, for example postgres:19. Put pit garage start --wait in a step before the tests. Needs pit 0.4.6 or later.
     required: false
     default: ''
   seccomp:

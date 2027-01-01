@@ -45,6 +45,7 @@ function baseInputs(overrides: Partial<Inputs> = {}): Inputs {
     strict: false,
     stableMtime: "",
     prepull: [],
+    start: "",
     seccomp: "off",
     npmEnv: "off",
     ...overrides,
@@ -65,6 +66,14 @@ describe("commands", () => {
     expect(commands(baseInputs({ stableMtime: "fixed", prepull: ["redis:8"] }))).toEqual([
       ["garage", "prepull", "--", "redis:8"],
       ["undercut", "stable-mtime", "--time", "fixed"],
+    ]);
+  });
+
+  it("puts start before prepull and gives it no strict flag", () => {
+    expect(commands(baseInputs({ start: "postgres:19", prepull: ["redis:8"], undercut: "fast", strict: true }))).toEqual([
+      ["garage", "start", "postgres:19"],
+      ["garage", "prepull", "--", "redis:8"],
+      ["undercut", "--profile", "fast", "--nosync", "skip", "--strict"],
     ]);
   });
 

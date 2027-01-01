@@ -70,6 +70,9 @@ export async function run(opts?: RunOptions): Promise<void> {
   // The post step reverts the host changes only when this step ran undercut.
   core.saveState("undercut", String(inputs.undercut !== ""));
 
+  // The post step removes the container. A self-hosted runner needs this.
+  core.saveState("start", String(inputs.start !== ""));
+
   await runCommands(pitPath, commands(inputs), pitDir, inputs.strict);
 
   // pit writes PIT_SECCOMP_PROFILE to GITHUB_ENV. The value is empty when

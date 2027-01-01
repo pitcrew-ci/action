@@ -61,6 +61,15 @@ export async function post(): Promise<void> {
     }
   }
 
+  // Remove the database container that the input start started.
+  if (core.getState("start") === "true") {
+    try {
+      await exec.exec(pitPath, ["garage", "start", "--stop"], { env: pitEnv(pitDir) });
+    } catch (err) {
+      handleFailure(err, strict);
+    }
+  }
+
   // Undo the host changes that undercut recorded. The command takes no other
   // option. A failure is a warning, and it fails the job only in strict mode.
   if (core.getState("undercut") === "true") {
