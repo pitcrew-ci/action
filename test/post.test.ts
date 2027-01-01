@@ -217,6 +217,22 @@ describe("post", () => {
     expect(mockCore.setFailed).not.toHaveBeenCalled();
   });
 
+  it("removes the started container only when start was set", async () => {
+    const state: Record<string, string> = { "pit-path": "/opt/pit/pit", "pit-dir": "/tmp/pit", start: "true" };
+    mockCore.getState.mockImplementation((n: string) => state[n] ?? "");
+    await post();
+    expect(mockExec.exec).toHaveBeenCalledTimes(1);
+    expect(mockExec.exec).toHaveBeenCalledWith(
+      "/opt/pit/pit",
+      ["garage", "start", "--stop"],
+      expect.objectContaining({ env: expect.objectContaining({ PIT_DIR: "/tmp/pit" }) })
+    );
+    mockExec.exec.mockClear();
+    state.start = "false";
+    await post();
+    expect(mockExec.exec).not.toHaveBeenCalled();
+  });
+
   describe("undercut revert", () => {
     const base = { "pit-path": "/opt/pit/pit", "pit-dir": "/tmp/pit" };
     const withState = (extra: Record<string, string>) =>

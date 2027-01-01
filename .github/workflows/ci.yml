@@ -75,7 +75,7 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.5' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.6' }}
           telemetry: 'false'
           summary: 'false'
           strict: 'true'
@@ -138,7 +138,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.5' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.6' }}
           undercut: fast
           telemetry: 'true'
           upload-results: 'true'
@@ -247,7 +247,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.5' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.6' }}
           undercut: fast
           seccomp: file
           # A fork pull request must keep the fast profile, so the checks hold.
@@ -311,7 +311,7 @@ jobs:
       - name: Run PitCrew action
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.5' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.6' }}
           undercut: fast
           npm-env: quiet
           # A fork pull request must keep the fast profile, so the checks hold.
@@ -335,6 +335,76 @@ jobs:
             test "$NPM_CONFIG_AUDIT" = false
           fi
           npm config get audit
+
+  # The input start of pit 0.4.6. The start runs in the action step and the
+  # wait in a later step. The second case starts a wrong tag: the wait must
+  # fail. The job e2e-start-post checks that the post step removes the
+  # container.
+  e2e-start:
+    if: vars.PIT_E2E == 'true'
+    needs: test
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-24.04
+          - ubuntu-26.04
+          - ubuntu-26.04-arm
+    name: e2e-start (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run PitCrew action
+        uses: ./
+        with:
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.6' }}
+          start: postgres:19
+          strict: 'true'
+
+      - name: Wait for the database and use it
+        run: |
+          set -euo pipefail
+          pit garage start --wait
+          test "$(docker exec pit-postgres psql -U postgres -Atc 'show fsync')" = off
+          PGPASSWORD=postgres psql -h localhost -U postgres -Atc 'select 1' | grep -qx 1
+
+      - name: A start that fails must fail the wait
+        run: |
+          set -euo pipefail
+          pit garage start postgres:0-none --name bad --host-port 5999
+          if pit garage start --wait --name bad; then
+            echo "the wait passed for an image that does not exist" >&2
+            exit 1
+          fi
+
+  # The post step of e2e-start runs after its last step, so this job reads
+  # the log of that job.
+  e2e-start-post:
+    if: vars.PIT_E2E == 'true'
+    needs: e2e-start
+    timeout-minutes: 10
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check that the post step removed the container
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "e2e-start (ubuntu-26.04)") | .id')
+          test -n "$id"
+          # gh refuses a log with terminal escape sequences, so use curl.
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" > job.log
+          grep 'pit garage: stop pit-postgres applied: removed the container' job.log
 
   # The post step of e2e-npm-env runs after the last step of that job. This
   # job reads the log of that job. The revert of pit 0.4.3 must clear the npm
@@ -462,7 +532,7 @@ jobs:
         id: pit
         uses: ./
         with:
-          version: ${{ vars.PIT_E2E_VERSION || '0.4.5' }}
+          version: ${{ vars.PIT_E2E_VERSION || '0.4.6' }}
           undercut: fast
           nosync: count
           allow-fork: 'true'
@@ -492,7 +562,7 @@ jobs:
     runs-on: ubuntu-26.04-arm
     container: alpine:3.25
     env:
-      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.5' }}
+      PIT_VERSION: ${{ vars.PIT_E2E_VERSION || '0.4.6' }}
     steps:
       - name: Install pit
         run: |

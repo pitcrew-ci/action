@@ -33,6 +33,35 @@ steps:
       hygiene: true
 ```
 
+### Start PostgreSQL in the background
+
+```yaml
+steps:
+  - uses: pitcrew-ci/action@v0
+    with:
+      start: postgres:19
+  - uses: actions/checkout@v7
+  - run: npm ci
+  - run: pit garage start --wait
+  - run: npm test
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+```
+
+- `start` runs the database with the CI settings of `pit garage preset`. The
+  image pull and the server start run during the next steps. Use it in place
+  of a `services:` entry, and make the action the first step.
+- The step `pit garage start --wait` is necessary. It waits until the
+  database is healthy, and it fails the job when the database does not start.
+- To set the user, the password or the port, do not use `start`. Run
+  `pit garage start postgres:19 --db-user app --password secret --host-port 6432`
+  in a step after the action.
+- The post step removes the container that `start` started.
+- `start` supports PostgreSQL only. In our measurement, MySQL showed no clear
+  gain on x64 and was slower on arm. For MySQL, use the
+  [recipe](https://pitcrew-ci.dev/recipes/service-containers-in-step/).
+- For CI only. The data is not durable. Needs pit 0.4.6 or later.
+
 ### Use the Go test cache and pull service images early
 
 ```yaml
@@ -219,13 +248,14 @@ Run `pit summary` before `pit export`. The summary command converts the sync rec
 
 | Name | Default | Description |
 | --- | --- | --- |
-| `version` | `0.4.5` | Version of `pit` to install without a leading `v`. |
+| `version` | `0.4.6` | Version of `pit` to install without a leading `v`. |
 | `undercut` | `""` | Undercut profile to apply (`fast`, `durable`, or empty to skip). |
 | `nosync` | `skip` | Mode for nosync during undercut (`skip`, `count`, or `off`). |
 | `tmpfs` | `""` | Multi-line list of `DIR:SIZE` entries for `--tmpfs`. |
 | `hygiene` | `false` | Pass `--hygiene` to `pit undercut`. |
 | `stable-mtime` | `""` | Run `pit undercut stable-mtime --time MODE` in the workspace (`blob`, `fixed`, or empty to skip). Needs pit 0.4.0 or later. |
 | `prepull` | `""` | Multi-line list of container images. The action runs `pit garage prepull` with them. Needs pit 0.4.0 or later. |
+| `start` | `""` | PostgreSQL image to start in the background, for example `postgres:19`. The action runs `pit garage start` with it. Run `pit garage start --wait` before the tests. Needs pit 0.4.6 or later. |
 | `seccomp` | `off` | Mode of the no-sync seccomp filter (`off` or `file`). With `file`, the action passes `--seccomp file` to `pit undercut`, and later steps get `PIT_SECCOMP` and `PIT_SECCOMP_PROFILE`. Needs pit 0.4.1 or later, an `undercut` profile and `nosync: skip`. Throwaway CI machines only. |
 | `npm-env` | `off` | Mode of the npm quiet variables (`off` or `quiet`). With `quiet`, the action passes `--npm-env quiet` to `pit undercut`, and later steps get `NPM_CONFIG_AUDIT`, `NPM_CONFIG_FUND`, `NPM_CONFIG_UPDATE_NOTIFIER` and `NPM_CONFIG_PROGRESS` set to `false`. A variable that the job sets already keeps its value. Needs pit 0.4.2 or later and an `undercut` profile. |
 | `telemetry` | `false` | Run `pit telemetry` after `pit undercut`. With `strict: true`, the action also passes `--strict`. |
@@ -273,7 +303,7 @@ jobs:
       - name: Install pit
         run: |
           apk add --no-cache curl
-          version=0.4.5
+          version=0.4.6
           base="https://github.com/pitcrew-ci/pit/releases/download/v${version}"
           file="pit_${version}_linux_arm64.tar.gz"
           curl -fsSLO "$base/$file"

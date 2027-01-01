@@ -22,10 +22,13 @@ export interface Inputs {
   resultsName: string;
   stableMtime: StableMtimeMode;
   prepull: string[];
+  start: string;
   seccomp: SeccompMode;
   npmEnv: NpmEnvMode;
 }
 
+// pit checks the tag and the digest. The action checks the database only.
+const START_PATTERN = /^postgres([:@][^\s]+)?$/;
 const VALID_UNDERCUT = new Set<string>(["", "fast", "durable"]);
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
 const RESULTS_NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
@@ -129,6 +132,20 @@ export function readInputs(get: (name: string) => string): Inputs {
     }
   }
 
+  const start = get("start").trim();
+  if (start !== "") {
+    if (!START_PATTERN.test(start)) {
+      throw new Error(
+        `Invalid start: "${start}". Use one PostgreSQL image, for example "postgres:19". For other databases see https://pitcrew-ci.dev/recipes/service-containers-in-step/`
+      );
+    }
+    if (!versionAtLeast(version, [0, 4, 6])) {
+      throw new Error(
+        `The input start needs pit 0.4.6 or later. The version is ${version}.`
+      );
+    }
+  }
+
   const seccompRaw = get("seccomp").trim() || "off";
   if (!VALID_SECCOMP.has(seccompRaw)) {
     throw new Error(
@@ -196,6 +213,7 @@ export function readInputs(get: (name: string) => string): Inputs {
     resultsName,
     stableMtime: stableMtimeRaw as StableMtimeMode,
     prepull,
+    start,
     seccomp: seccompRaw as SeccompMode,
     npmEnv: npmEnvRaw as NpmEnvMode,
   };
